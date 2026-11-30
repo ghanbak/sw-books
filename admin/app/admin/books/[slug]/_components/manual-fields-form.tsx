@@ -240,7 +240,7 @@ export function ManualFieldsForm({
 								{...fieldProps('synopsis')}
 								rows={6}
 								onChange={(e) => set('synopsis', e.target.value)}
-								className="min-h-24 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive"
+								className="min-h-24 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-invalid:border-destructive"
 							/>
 						</Field>
 

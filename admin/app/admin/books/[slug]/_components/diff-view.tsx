@@ -247,7 +247,7 @@ export function DiffView({ book }: { book: BookRow }) {
 								<button
 									type="button"
 									aria-label={`Enlarge cover from ${SOURCE_LABELS[source]}`}
-									className="cursor-zoom-in rounded outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+									className="cursor-zoom-in rounded outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
 									onClick={(e) => {
 										e.preventDefault();
 										e.stopPropagation();
