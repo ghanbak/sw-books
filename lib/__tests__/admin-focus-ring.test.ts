@@ -79,6 +79,58 @@ describe('other admin focus rings', () => {
 	});
 });
 
+// Issue 504: an `aria-invalid:ring-destructive/20` override (any variant, not just
+// focus-visible:) won the ring colour on focused invalid fields at ~1.2:1.
+/** Any alpha ring colour under any (or no) variant prefix; `ring-offset-*` excluded. */
+const ANY_ALPHA_RING = /(?:^|[\s"'`:])ring-(?!offset-)[a-z-]+\/\d+/g;
+const INVALID_FOCUS_RING = /(^|[\s"])aria-invalid:focus-visible:ring-destructive-text(\s|$|")/;
+const INVALID_BORDER = /(^|[\s"])aria-invalid:border-destructive(\s|$|")/;
+
+describe('alpha ring matcher', () => {
+	it.each([
+		'aria-invalid:ring-destructive/20',
+		'dark:aria-invalid:ring-destructive/40',
+		'data-[state=open]:ring-ring/50',
+		'"ring-ring/50"',
+	])('flags %s', (s) => {
+		expect(s.match(ANY_ALPHA_RING)).not.toBeNull();
+	});
+
+	it.each([
+		'focus-visible:ring-ring',
+		'focus-visible:ring-offset-2',
+		'focus-visible:ring-offset-background/50',
+		'focus-visible:ring-[3px]',
+		'aria-invalid:focus-visible:ring-destructive-text',
+		'hover:bg-destructive/90',
+	])('ignores %s', (s) => {
+		expect(s.match(ANY_ALPHA_RING)).toBeNull();
+	});
+});
+
+describe('aria-invalid focus ring', () => {
+	const files = [
+		'components/ui/badge.tsx',
+		'components/ui/button.tsx',
+		'components/ui/checkbox.tsx',
+		'components/ui/input.tsx',
+		'components/ui/radio-group.tsx',
+		'components/ui/select.tsx',
+	];
+
+	it.each(files)('%s: no alpha ring colour under any variant', (file) => {
+		const src = read(file);
+		expect(src.length, `${file} not found`).toBeGreaterThan(0);
+		expect(src.match(ANY_ALPHA_RING) ?? []).toEqual([]);
+	});
+
+	it.each(files)('%s: invalid border kept, solid destructive-text ring on focus', (file) => {
+		const src = read(file);
+		expect(src).toMatch(INVALID_BORDER);
+		expect(src).toMatch(INVALID_FOCUS_RING);
+	});
+});
+
 describe('focus ring tokens', () => {
 	const css = read('app/globals.css');
 	const token = (name: string) => {
