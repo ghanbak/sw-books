@@ -14,11 +14,15 @@
  *  - warning — degraded but not broken: shared cover URL (often a
  *              placeholder, sometimes a legit omnibus), null cover, null
  *              synopsis, formats on one row equal after normalizing case,
- *              spaces and hyphens (book detail shows a duplicate chip), tiny
- *              cover payload or unreachable cover host (--head only; network
- *              flakes must not fail the loop).
+ *              spaces and hyphens (book detail shows a duplicate chip), one
+ *              series under 2+ names that match after `seriesKey`
+ *              normalisation, a row with a series name but no series_order in
+ *              a series of 2+ books (no "Book #N", timeline tie-break falls
+ *              back to title), tiny cover payload or unreachable cover host
+ *              (--head only; network flakes must not fail the loop).
  */
 import { isValidIsbn10, isValidIsbn13, isbn10to13 } from './isbn';
+import { seriesKey } from './series';
 
 export { isValidIsbn10 };
 
@@ -33,6 +37,8 @@ export type HealthCheck =
 	| 'duplicate-format'
 	| 'null-cover'
 	| 'null-synopsis'
+	| 'series-name-split'
+	| 'series-order-missing'
 	| 'cover-http'
 	| 'cover-placeholder'
 	| 'cover-unreachable';
@@ -52,6 +58,8 @@ export type HealthRow = {
 	format?: string[] | null;
 	cover_image?: string | null;
 	synopsis?: string | null;
+	series_name?: string | null;
+	series_order?: number | null;
 };
 
 export type IsbnVerdict = 'valid-13' | 'valid-10' | 'bad-check-digit' | 'malformed';
@@ -247,6 +255,58 @@ export function checkNullFields(rows: HealthRow[]): Finding[] {
 	return out;
 }
 
+/** Rows with a series name, grouped by `seriesKey` (so split names count as one series). */
+function seriesGroups(rows: HealthRow[]): Map<string, HealthRow[]> {
+	const groups = new Map<string, HealthRow[]>();
+	for (const r of rows) {
+		if (isBlank(r.series_name)) continue;
+		const key = seriesKey(r.series_name as string);
+		groups.set(key, [...(groups.get(key) ?? []), r]);
+	}
+	return groups;
+}
+
+/** One finding per series filed under 2+ distinct names that share a `seriesKey`. */
+export function checkSeriesNameSplits(rows: HealthRow[]): Finding[] {
+	const out: Finding[] = [];
+	for (const group of seriesGroups(rows).values()) {
+		const counts = new Map<string, number>();
+		for (const r of group) {
+			const name = (r.series_name as string).trim();
+			counts.set(name, (counts.get(name) ?? 0) + 1);
+		}
+		if (counts.size < 2) continue;
+		const names = [...counts]
+			.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+			.map(([name, n]) => `"${name}" (${n})`);
+		out.push({
+			severity: 'warning',
+			check: 'series-name-split',
+			slugs: group.map((r) => r.slug).sort(),
+			message: `one series under ${counts.size} names: ${names.join(', ')}`,
+		});
+	}
+	return out;
+}
+
+/** A row with a series name but no series_order, in a series (by key) of 2+ books. */
+export function checkSeriesOrderMissing(rows: HealthRow[]): Finding[] {
+	const out: Finding[] = [];
+	for (const group of seriesGroups(rows).values()) {
+		if (group.length < 2) continue;
+		for (const r of group) {
+			if (r.series_order != null) continue;
+			out.push({
+				severity: 'warning',
+				check: 'series-order-missing',
+				slugs: [r.slug],
+				message: `${r.slug}: no series_order in "${(r.series_name as string).trim()}" (${group.length} books)`,
+			});
+		}
+	}
+	return out;
+}
+
 /** All offline checks, in report order. */
 export function runOfflineChecks(rows: HealthRow[]): Finding[] {
 	return [
@@ -256,6 +316,8 @@ export function runOfflineChecks(rows: HealthRow[]): Finding[] {
 		...checkPrimaryInIsbns(rows),
 		...checkDuplicateCovers(rows),
 		...checkDuplicateFormats(rows),
+		...checkSeriesNameSplits(rows),
+		...checkSeriesOrderMissing(rows),
 		...checkNullFields(rows),
 	];
 }
