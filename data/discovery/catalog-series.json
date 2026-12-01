@@ -1,0 +1,429 @@
+{
+  "kind": "catalog-series",
+  "version": 1,
+  "as_of": "2026-11-30",
+  "source": "data/catalog-backup.csv",
+  "policy": {
+    "series_name": "Rows of one series (same seriesKey: lowercased, leading \"Star Wars: \" then \"The \" dropped, trailing \" novel series\"/\" series\" dropped) filed under 2+ names are renamed to one name: the one that already carries series_order, then one without \"Star Wars: \", then code-unit order.",
+    "series_order": "Fills nulls only, never changes a set order. In a series of 2+ rows, unordered rows get the numbers after the existing 1..k in publication-date order, only when each has a distinct date_published later than every ordered row. The number ranks the row among catalog rows, not the full published series. Umbrella labels, reissue editions and held series are listed under unresolved."
+  },
+  "series_fixes": [
+    {
+      "id": "aac44f05-3b67-49c3-b9da-d267fe6a17fa",
+      "slug": "landos-luck",
+      "title": "Lando's Luck",
+      "before": {
+        "series_name": "Flight of the Falcon",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "Flight of the Falcon",
+        "series_order": 1
+      },
+      "reason": "series_order → 1 (publication order)"
+    },
+    {
+      "id": "3d5bfb45-d1cf-4cf5-9e65-9f5bed46eeb1",
+      "slug": "pirates-price",
+      "title": "Pirate's Price",
+      "before": {
+        "series_name": "Flight of the Falcon",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "Flight of the Falcon",
+        "series_order": 2
+      },
+      "reason": "series_order → 2 (publication order)"
+    },
+    {
+      "id": "70623985-1a71-4bb0-9460-e8c633bdf5f5",
+      "slug": "reign-of-the-empire-edge-of-the-abyss",
+      "title": "Reign of the Empire: Edge of the Abyss",
+      "before": {
+        "series_name": "Star Wars: Reign of the Empire",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "Reign of the Empire",
+        "series_order": 2
+      },
+      "reason": "series_name \"Star Wars: Reign of the Empire\" → \"Reign of the Empire\" (same series); series_order → 2 (publication order)"
+    },
+    {
+      "id": "58f24e7c-e399-42bf-aee7-fe516cb48af2",
+      "slug": "reign-of-the-empire-from-the-ashes",
+      "title": "Reign of the Empire: From the Ashes",
+      "before": {
+        "series_name": "Star Wars: Reign of the Empire",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "Reign of the Empire",
+        "series_order": 3
+      },
+      "reason": "series_name \"Star Wars: Reign of the Empire\" → \"Reign of the Empire\" (same series); series_order → 3 (publication order)"
+    },
+    {
+      "id": "88ebfeff-45c0-4414-82b8-9850b0a40a02",
+      "slug": "republic-commando-hard-contact",
+      "title": "Republic Commando: Hard Contact",
+      "before": {
+        "series_name": "Republic Commando",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "Republic Commando",
+        "series_order": 1
+      },
+      "reason": "series_order → 1 (publication order)"
+    },
+    {
+      "id": "235f4736-29aa-4ab7-bbe9-c072d9344876",
+      "slug": "republic-commando-triple-zero",
+      "title": "Republic Commando: Triple Zero",
+      "before": {
+        "series_name": "Republic Commando",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "Republic Commando",
+        "series_order": 2
+      },
+      "reason": "series_order → 2 (publication order)"
+    },
+    {
+      "id": "1d7bc74e-9152-47e3-9e1a-78fbf3bf6df0",
+      "slug": "servants-of-the-empire-edge-of-the-galaxy",
+      "title": "Servants of the Empire: Edge of the Galaxy",
+      "before": {
+        "series_name": "Star Wars Rebels: Servants of the Empire",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "Star Wars Rebels: Servants of the Empire",
+        "series_order": 1
+      },
+      "reason": "series_order → 1 (publication order)"
+    },
+    {
+      "id": "b0f67727-809d-49a7-8929-c1be75745039",
+      "slug": "servants-of-the-empire-rebel-in-the-ranks",
+      "title": "Servants of the Empire: Rebel in the Ranks",
+      "before": {
+        "series_name": "Star Wars Rebels: Servants of the Empire",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "Star Wars Rebels: Servants of the Empire",
+        "series_order": 2
+      },
+      "reason": "series_order → 2 (publication order)"
+    },
+    {
+      "id": "017e4510-c1ae-49b9-86c8-184be39e1a2a",
+      "slug": "servants-of-the-empire-imperial-justice",
+      "title": "Servants of the Empire: Imperial Justice",
+      "before": {
+        "series_name": "Star Wars Rebels: Servants of the Empire",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "Star Wars Rebels: Servants of the Empire",
+        "series_order": 3
+      },
+      "reason": "series_order → 3 (publication order)"
+    },
+    {
+      "id": "19a95d26-a64b-41db-842b-0ae651ca2695",
+      "slug": "servants-of-the-empire-the-secret-academy",
+      "title": "Servants of the Empire: The Secret Academy",
+      "before": {
+        "series_name": "Star Wars Rebels: Servants of the Empire",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "Star Wars Rebels: Servants of the Empire",
+        "series_order": 4
+      },
+      "reason": "series_order → 4 (publication order)"
+    },
+    {
+      "id": "74edd0bd-cd23-4185-adc8-d38f664043ab",
+      "slug": "join-the-resistance",
+      "title": "Join the Resistance",
+      "before": {
+        "series_name": "Star Wars: Join the Resistance",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "Star Wars: Join the Resistance",
+        "series_order": 1
+      },
+      "reason": "series_order → 1 (publication order)"
+    },
+    {
+      "id": "e6f3776c-35fb-451f-bbc7-c6df17c3fc62",
+      "slug": "join-the-resistance-escape-from-vodran",
+      "title": "Join the Resistance: Escape from Vodran",
+      "before": {
+        "series_name": "Star Wars: Join the Resistance",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "Star Wars: Join the Resistance",
+        "series_order": 2
+      },
+      "reason": "series_order → 2 (publication order)"
+    },
+    {
+      "id": "63851cc3-cb7b-4db0-a21b-3d814843e0c1",
+      "slug": "join-the-resistance-attack-on-starkiller-base",
+      "title": "Join the Resistance: Attack on Starkiller Base",
+      "before": {
+        "series_name": "Star Wars: Join the Resistance",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "Star Wars: Join the Resistance",
+        "series_order": 3
+      },
+      "reason": "series_order → 3 (publication order)"
+    },
+    {
+      "id": "9a9905d8-46cf-47f8-be2a-9dbb9e5ebe65",
+      "slug": "dark-nest-i-the-joiner-king",
+      "title": "Dark Nest I: The Joiner King",
+      "before": {
+        "series_name": "Star Wars: The Dark Nest Trilogy",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "Star Wars: The Dark Nest Trilogy",
+        "series_order": 1
+      },
+      "reason": "series_order → 1 (publication order)"
+    },
+    {
+      "id": "3edfb28d-6ea6-4e87-8b4c-987537b34053",
+      "slug": "dark-nest-ii-the-unseen-queen",
+      "title": "Dark Nest II: The Unseen Queen",
+      "before": {
+        "series_name": "Star Wars: The Dark Nest Trilogy",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "Star Wars: The Dark Nest Trilogy",
+        "series_order": 2
+      },
+      "reason": "series_order → 2 (publication order)"
+    },
+    {
+      "id": "90e8ea24-6fd9-4a8b-bf1d-e3ac36944e6d",
+      "slug": "dark-nest-iii-the-swarm-war",
+      "title": "Dark Nest III: The Swarm War",
+      "before": {
+        "series_name": "Star Wars: The Dark Nest Trilogy",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "Star Wars: The Dark Nest Trilogy",
+        "series_order": 3
+      },
+      "reason": "series_order → 3 (publication order)"
+    },
+    {
+      "id": "a398f434-ca71-4e8c-b4f3-b88850af2922",
+      "slug": "before-the-storm",
+      "title": "Before the Storm",
+      "before": {
+        "series_name": "The Black Fleet Crisis",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "The Black Fleet Crisis",
+        "series_order": 1
+      },
+      "reason": "series_order → 1 (publication order)"
+    },
+    {
+      "id": "3bb6285e-fa92-44d7-93dd-7eac199284d7",
+      "slug": "shield-of-lies",
+      "title": "Shield of Lies",
+      "before": {
+        "series_name": "The Black Fleet Crisis",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "The Black Fleet Crisis",
+        "series_order": 2
+      },
+      "reason": "series_order → 2 (publication order)"
+    },
+    {
+      "id": "501c481a-2a16-4c91-b3b4-826710a9da9f",
+      "slug": "tyrants-test",
+      "title": "Tyrant's Test",
+      "before": {
+        "series_name": "The Black Fleet Crisis",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "The Black Fleet Crisis",
+        "series_order": 3
+      },
+      "reason": "series_order → 3 (publication order)"
+    },
+    {
+      "id": "941874a6-2bdd-43d6-afb3-3fada715f516",
+      "slug": "the-mandalorian-armor",
+      "title": "The Mandalorian Armor",
+      "before": {
+        "series_name": "The Bounty Hunter Wars",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "The Bounty Hunter Wars",
+        "series_order": 1
+      },
+      "reason": "series_order → 1 (publication order)"
+    },
+    {
+      "id": "9ae40c79-1726-4bd8-9212-cdacf4e0b979",
+      "slug": "slave-ship",
+      "title": "Slave Ship",
+      "before": {
+        "series_name": "The Bounty Hunter Wars",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "The Bounty Hunter Wars",
+        "series_order": 2
+      },
+      "reason": "series_order → 2 (publication order)"
+    },
+    {
+      "id": "86acfabb-7033-4edd-9a4e-a9217852a3e2",
+      "slug": "hard-merchandise",
+      "title": "Hard Merchandise",
+      "before": {
+        "series_name": "The Bounty Hunter Wars",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "The Bounty Hunter Wars",
+        "series_order": 3
+      },
+      "reason": "series_order → 3 (publication order)"
+    },
+    {
+      "id": "070b2077-e4e5-456e-b6c8-1369e45f755c",
+      "slug": "heir-to-the-empire-the-20th-anniversary-edition",
+      "title": "Heir to the Empire: The 20th Anniversary Edition",
+      "before": {
+        "series_name": "Star Wars: The Thrawn Trilogy",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "Thrawn Trilogy",
+        "series_order": null
+      },
+      "reason": "series_name \"Star Wars: The Thrawn Trilogy\" → \"Thrawn Trilogy\" (same series)"
+    },
+    {
+      "id": "787c6387-0ca4-49cb-abf2-24bef463cf53",
+      "slug": "x-wing-isards-revenge",
+      "title": "X-Wing: Isard's Revenge",
+      "before": {
+        "series_name": "Star Wars: X-Wing novel series",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "X-Wing",
+        "series_order": 8
+      },
+      "reason": "series_name \"Star Wars: X-Wing novel series\" → \"X-Wing\" (same series); series_order → 8 (publication order)"
+    },
+    {
+      "id": "819fd4d7-29d9-4c85-8c41-4b074cf0cb89",
+      "slug": "x-wing-starfighters-of-adumar",
+      "title": "X-Wing: Starfighters of Adumar",
+      "before": {
+        "series_name": "Star Wars: X-Wing novel series",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "X-Wing",
+        "series_order": 9
+      },
+      "reason": "series_name \"Star Wars: X-Wing novel series\" → \"X-Wing\" (same series); series_order → 9 (publication order)"
+    },
+    {
+      "id": "51776e4b-430a-4bad-9249-fa5f2a6ad88d",
+      "slug": "x-wing-mercy-kill",
+      "title": "X-Wing: Mercy Kill",
+      "before": {
+        "series_name": "Star Wars: X-Wing novel series",
+        "series_order": null
+      },
+      "after": {
+        "series_name": "X-Wing",
+        "series_order": 10
+      },
+      "reason": "series_name \"Star Wars: X-Wing novel series\" → \"X-Wing\" (same series); series_order → 10 (publication order)"
+    }
+  ],
+  "unresolved": [
+    {
+      "series": "Film novelizations",
+      "slugs": [
+        "star-wars-episode-i-the-phantom-menace",
+        "star-wars-episode-ii-attack-of-the-clones"
+      ],
+      "reason": "umbrella label, not a numbered reading series"
+    },
+    {
+      "series": "Journey to Star Wars: The Force Awakens",
+      "slugs": [
+        "moving-target-a-princess-leia-adventure",
+        "smugglers-run-a-han-solo-and-chewbacca-adventure",
+        "the-weapon-of-a-jedi-a-luke-skywalker-adventure"
+      ],
+      "reason": "umbrella label, not a numbered reading series"
+    },
+    {
+      "series": "Star Wars: Galaxy's Edge media project",
+      "slugs": [
+        "galaxys-edge-a-crash-of-fate",
+        "galaxys-edge-black-spire"
+      ],
+      "reason": "umbrella label, not a numbered reading series"
+    },
+    {
+      "series": "Star Wars: The High Republic",
+      "slugs": [
+        "the-high-republic-a-valiant-vow",
+        "the-high-republic-beware-the-nameless",
+        "the-high-republic-escape-from-valo",
+        "the-high-republic-quest-for-planet-x",
+        "the-high-republic-quest-for-the-hidden-city"
+      ],
+      "reason": "middle-grade titles belong to The High Republic (Phase II/III); the phase is not recorded in repo data"
+    },
+    {
+      "series": "The Mandalorian publishing program",
+      "slugs": [
+        "the-mandalorian-junior-novel",
+        "the-mandalorian-season-2-junior-novel"
+      ],
+      "reason": "umbrella label, not a numbered reading series"
+    },
+    {
+      "series": "Thrawn Trilogy",
+      "slugs": [
+        "heir-to-the-empire-the-20th-anniversary-edition"
+      ],
+      "reason": "reissue edition of a book already in the series"
+    }
+  ]
+}
