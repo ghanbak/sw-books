@@ -182,13 +182,26 @@ export function normalizeSearch(s: string): string {
 	return out.toLowerCase().trim();
 }
 
-/** Case- and diacritic-insensitive match on name + note. Empty query matches all. */
+/** Delete straight and curly apostrophes, so "cbaoth" and "C’baoth" read as "C'baoth". */
+export function stripApostrophes(s: string): string {
+	return s.replace(/['‘’ʼ]/g, '');
+}
+
+/**
+ * `normalizeSearch` minus apostrophes; '' means there is no query. Trims again because
+ * deleting an apostrophe can expose whitespace ("cbaoth '").
+ */
+export function normalizeCharacterSearch(s: string): string {
+	return stripApostrophes(normalizeSearch(s)).trim();
+}
+
+/** Case-, diacritic- and apostrophe-insensitive match on name + note. Empty query matches all. */
 export function matchesCharacter(item: CharacterItem, query: string): boolean {
-	const q = normalizeSearch(query);
+	const q = normalizeCharacterSearch(query);
 	if (!q) return true;
 	return (
-		normalizeSearch(item.name).includes(q) ||
-		(item.note !== null && normalizeSearch(item.note).includes(q))
+		normalizeCharacterSearch(item.name).includes(q) ||
+		(item.note !== null && normalizeCharacterSearch(item.note).includes(q))
 	);
 }
 
