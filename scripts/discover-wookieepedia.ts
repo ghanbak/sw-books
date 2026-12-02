@@ -14,9 +14,14 @@
  *
  * Drift guard: if any category's live member count falls outside its committed
  * band, the run fails loudly (non-zero exit) and does NOT overwrite the CSV.
+ *
+ * Series names are mapped onto the catalog's existing series (read from
+ * data/catalog-backup.csv) so a wiki `Star Wars: X-Wing novel series` lands
+ * under `X-Wing` (#501).
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { parseBackup } from '../lib/csv/backup';
 import { stringifyBooksCsv } from '../lib/csv/write';
 import {
 	CATEGORY_BUCKETS,
@@ -36,6 +41,7 @@ import { parseBook } from '../lib/wookieepedia/parse';
 const DISCOVERY_DIR = resolve(__dirname, '..', 'data', 'discovery');
 const CSV_PATH = resolve(DISCOVERY_DIR, 'books-discovered.csv');
 const META_PATH = resolve(DISCOVERY_DIR, 'discovery-meta.json');
+const BACKUP_PATH = resolve(__dirname, '..', 'data', 'catalog-backup.csv');
 
 const DRY_RUN = process.argv.includes('--dry-run');
 
@@ -152,6 +158,13 @@ function enforceDriftGuard(crawlResult: CrawlResult): void {
 	}
 }
 
+/** Distinct series names in the live-catalog mirror (empty when it's absent). */
+function loadExistingSeries(): string[] {
+	if (!existsSync(BACKUP_PATH)) return [];
+	const names = parseBackup(readFileSync(BACKUP_PATH, 'utf-8')).map((r) => r.series_name);
+	return [...new Set(names.filter((n): n is string => !!n?.trim()))];
+}
+
 function sortRows(rows: DiscoveredBook[]): DiscoveredBook[] {
 	// C-locale (code-unit) sort by slug, tie-broken by pageid for stability.
 	return [...rows].sort((a, b) => {
@@ -182,6 +195,7 @@ async function main(): Promise<void> {
 		[...crawlResult.byPageId].map(([pageid, { bucket }]) => [pageid, bucket]),
 	);
 
+	const existingSeries = loadExistingSeries();
 	const rows: DiscoveredBook[] = [];
 	const skipped: string[] = [];
 	for (const page of pages) {
@@ -192,7 +206,7 @@ async function main(): Promise<void> {
 			skipped.push(page.title);
 			continue;
 		}
-		rows.push(deriveBook(parsed, bucket));
+		rows.push(deriveBook(parsed, bucket, { existingSeries }));
 	}
 
 	const sorted = sortRows(rows);

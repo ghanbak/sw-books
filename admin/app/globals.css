@@ -47,6 +47,7 @@
 
 	--border: rgba(255, 255, 255, 0.08);
 	--input: rgba(255, 255, 255, 0.12);
+	--control-border: rgba(255, 255, 255, 0.4);
 	--ring: #4a90d9;
 
 	/* Star Wars accents — emphasis only */
@@ -87,6 +88,7 @@
 	--destructive-text: #ef6b5e;
 	--border: rgba(255, 255, 255, 0.08);
 	--input: rgba(255, 255, 255, 0.12);
+	--control-border: rgba(255, 255, 255, 0.4);
 	--ring: #4a90d9;
 	--sidebar: #1a1a1e;
 	--sidebar-foreground: #ecedee;
@@ -123,6 +125,7 @@
 	--color-destructive-text: var(--destructive-text);
 	--color-border: var(--border);
 	--color-input: var(--input);
+	--color-control-border: var(--control-border);
 	--color-ring: var(--ring);
 
 	--color-saber-blue: var(--saber-blue);

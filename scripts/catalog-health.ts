@@ -13,6 +13,8 @@
  *           primary_isbn not in isbn[] · (--head) cover 4xx/5xx or non-image
  *   warning shared cover URL · null cover · null synopsis ·
  *           formats equal after normalizing case/spaces/hyphens ·
+ *           series split under 2+ names (lib/series.ts seriesKey) ·
+ *           series name without series_order in a 2+ book series ·
  *           (--head) cover < 2 KB (placeholder) or host unreachable
  *
  * Exit code: 1 when any error is found, 0 otherwise (warnings never fail).
