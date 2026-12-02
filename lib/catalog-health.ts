@@ -7,17 +7,24 @@
  * Severity:
  *  - error   — breaks the app or a DB write: duplicate slug, one ISBN on two
  *              books (scan can return the wrong book), invalid/malformed ISBN
- *              (normalizeIsbn rejects it, so a scan never matches),
+ *              (normalizeIsbn rejects it, so a scan never matches), ISBN-10
+ *              stored as-is (scan normalizes to 13 digits, so it never matches),
  *              primary_isbn not in isbn[] (merge_books raises), cover URL that
  *              returns 4xx/5xx or a non-image (--head only).
  *  - warning — degraded but not broken: shared cover URL (often a
  *              placeholder, sometimes a legit omnibus), null cover, null
  *              synopsis, formats on one row equal after normalizing case,
- *              spaces and hyphens (book detail shows a duplicate chip), tiny
- *              cover payload or unreachable cover host (--head only; network
- *              flakes must not fail the loop).
+ *              spaces and hyphens (book detail shows a duplicate chip), one
+ *              series under 2+ names that match after `seriesKey`
+ *              normalisation, a row with a series name but no series_order in
+ *              a series of 2+ books (no "Book #N", timeline tie-break falls
+ *              back to title), tiny cover payload or unreachable cover host
+ *              (--head only; network flakes must not fail the loop).
  */
-import { isValidIsbn13, isbn10to13 } from './isbn';
+import { isValidIsbn10, isValidIsbn13, isbn10to13 } from './isbn';
+import { seriesKey } from './series';
+
+export { isValidIsbn10 };
 
 export type Severity = 'error' | 'warning';
 
@@ -30,6 +37,8 @@ export type HealthCheck =
 	| 'duplicate-format'
 	| 'null-cover'
 	| 'null-synopsis'
+	| 'series-name-split'
+	| 'series-order-missing'
 	| 'cover-http'
 	| 'cover-placeholder'
 	| 'cover-unreachable';
@@ -49,18 +58,9 @@ export type HealthRow = {
 	format?: string[] | null;
 	cover_image?: string | null;
 	synopsis?: string | null;
+	series_name?: string | null;
+	series_order?: number | null;
 };
-
-/** ISBN-10 mod-11 check (last char may be `X`). */
-export function isValidIsbn10(isbn: string): boolean {
-	if (!/^\d{9}[\dX]$/.test(isbn)) return false;
-	let sum = 0;
-	for (let i = 0; i < 10; i++) {
-		const c = isbn[i] ?? '0';
-		sum += (c === 'X' ? 10 : Number.parseInt(c, 10)) * (10 - i);
-	}
-	return sum % 11 === 0;
-}
 
 export type IsbnVerdict = 'valid-13' | 'valid-10' | 'bad-check-digit' | 'malformed';
 
@@ -130,20 +130,50 @@ export function checkIsbnCollisions(rows: HealthRow[]): Finding[] {
 	}));
 }
 
+export type IsbnProblemVerdict = Exclude<IsbnVerdict, 'valid-13'>;
+
+export type IsbnProblem = {
+	isbn: string;
+	role: 'isbn[]' | 'primary_isbn';
+	verdict: IsbnProblemVerdict;
+};
+
+/** Short reason per verdict, for admin UI copy. */
+export const ISBN_PROBLEM_LABEL: Record<IsbnProblemVerdict, string> = {
+	'valid-10': 'ISBN-10',
+	malformed: 'malformed',
+	'bad-check-digit': 'bad check digit',
+};
+
+/** Every isbn[] / primary_isbn value on a row the scanner can't match: anything
+ *  but a bare, valid ISBN-13. A valid ISBN-10 still fails: the scanner
+ *  normalizes to 13 digits and matches exactly. Shared by catalog:health and
+ *  the admin Validate ISBNs button. */
+export function scannerIsbnProblems(r: HealthRow): IsbnProblem[] {
+	const primary = isBlank(r.primary_isbn) ? null : (r.primary_isbn as string).trim();
+	const out: IsbnProblem[] = [];
+	for (const isbn of rowIsbns(r)) {
+		const verdict = classifyIsbn(isbn);
+		if (verdict === 'valid-13') continue;
+		out.push({ isbn, role: isbn === primary ? 'primary_isbn' : 'isbn[]', verdict });
+	}
+	return out;
+}
+
 export function checkInvalidIsbns(rows: HealthRow[]): Finding[] {
 	const out: Finding[] = [];
 	for (const r of rows) {
-		const primary = isBlank(r.primary_isbn) ? null : (r.primary_isbn as string).trim();
-		for (const isbn of rowIsbns(r)) {
-			const verdict = classifyIsbn(isbn);
-			if (verdict === 'valid-13' || verdict === 'valid-10') continue;
-			const role = isbn === primary ? 'primary_isbn' : 'isbn[]';
-			const what = verdict === 'malformed' ? 'malformed ISBN' : 'invalid check digit';
+		for (const { isbn, role, verdict } of scannerIsbnProblems(r)) {
+			// isbnKey keeps folding ISBN-10s for collision checks.
+			const what =
+				verdict === 'valid-10'
+					? `ISBN-10 ${isbn} not in ISBN-13 form, scan can't match`
+					: `${verdict === 'malformed' ? 'malformed ISBN' : 'invalid check digit'} ${isbn}`;
 			out.push({
 				severity: 'error',
 				check: 'invalid-isbn',
 				slugs: [r.slug],
-				message: `${r.slug}: ${what} ${isbn} (${role})`,
+				message: `${r.slug}: ${what} (${role})`,
 			});
 		}
 	}
@@ -225,6 +255,58 @@ export function checkNullFields(rows: HealthRow[]): Finding[] {
 	return out;
 }
 
+/** Rows with a series name, grouped by `seriesKey` (so split names count as one series). */
+function seriesGroups(rows: HealthRow[]): Map<string, HealthRow[]> {
+	const groups = new Map<string, HealthRow[]>();
+	for (const r of rows) {
+		if (isBlank(r.series_name)) continue;
+		const key = seriesKey(r.series_name as string);
+		groups.set(key, [...(groups.get(key) ?? []), r]);
+	}
+	return groups;
+}
+
+/** One finding per series filed under 2+ distinct names that share a `seriesKey`. */
+export function checkSeriesNameSplits(rows: HealthRow[]): Finding[] {
+	const out: Finding[] = [];
+	for (const group of seriesGroups(rows).values()) {
+		const counts = new Map<string, number>();
+		for (const r of group) {
+			const name = (r.series_name as string).trim();
+			counts.set(name, (counts.get(name) ?? 0) + 1);
+		}
+		if (counts.size < 2) continue;
+		const names = [...counts]
+			.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+			.map(([name, n]) => `"${name}" (${n})`);
+		out.push({
+			severity: 'warning',
+			check: 'series-name-split',
+			slugs: group.map((r) => r.slug).sort(),
+			message: `one series under ${counts.size} names: ${names.join(', ')}`,
+		});
+	}
+	return out;
+}
+
+/** A row with a series name but no series_order, in a series (by key) of 2+ books. */
+export function checkSeriesOrderMissing(rows: HealthRow[]): Finding[] {
+	const out: Finding[] = [];
+	for (const group of seriesGroups(rows).values()) {
+		if (group.length < 2) continue;
+		for (const r of group) {
+			if (r.series_order != null) continue;
+			out.push({
+				severity: 'warning',
+				check: 'series-order-missing',
+				slugs: [r.slug],
+				message: `${r.slug}: no series_order in "${(r.series_name as string).trim()}" (${group.length} books)`,
+			});
+		}
+	}
+	return out;
+}
+
 /** All offline checks, in report order. */
 export function runOfflineChecks(rows: HealthRow[]): Finding[] {
 	return [
@@ -234,6 +316,8 @@ export function runOfflineChecks(rows: HealthRow[]): Finding[] {
 		...checkPrimaryInIsbns(rows),
 		...checkDuplicateCovers(rows),
 		...checkDuplicateFormats(rows),
+		...checkSeriesNameSplits(rows),
+		...checkSeriesOrderMissing(rows),
 		...checkNullFields(rows),
 	];
 }

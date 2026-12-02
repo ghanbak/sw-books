@@ -14,8 +14,9 @@ import {
  * and the LIVE state of the rows it touches, decide per row whether to apply,
  * skip (already in the target state — makes re-runs idempotent), or stop on a
  * conflict (the row changed since the changeset was built). No DB access here.
- * Serves both the Wookieepedia changeset (`planAll`) and the sibling cleanup
- * changeset (`planCleanup`, ./cleanup.ts).
+ * Serves the Wookieepedia changeset (`planAll`) and the sibling cleanup
+ * (`planCleanup`, ./cleanup.ts) and series (`planSeries`, ./series-changeset.ts)
+ * changesets.
  *
  * Optimistic concurrency: every write carries the `before` values the operator
  * reviewed. A live value equal to `after` is done; equal to `before` is
@@ -29,6 +30,7 @@ import {
 	type SynopsisFill,
 	isWikiImage,
 } from './cleanup';
+import type { SeriesChangeset, SeriesFix } from './series-changeset';
 
 /** The live columns the planner compares. */
 export type LiveState = {
@@ -42,16 +44,25 @@ export type LiveState = {
 	readonly format: readonly string[] | null;
 	readonly cover_image: string | null;
 	readonly synopsis: string | null;
+	/** Read for series changesets only (older callers may omit them). */
+	readonly series_name?: string | null;
+	readonly series_order?: number | null;
 };
 
-export type StepKind = 'isbn_fix' | 'cover_fix' | 'synopsis_fill' | 'update' | 'insert';
+export type StepKind =
+	| 'isbn_fix'
+	| 'cover_fix'
+	| 'synopsis_fill'
+	| 'series_fix'
+	| 'update'
+	| 'insert';
 
 export type Step = {
 	readonly kind: StepKind;
 	readonly slug: string;
 	readonly action: 'apply' | 'skip' | 'conflict';
 	readonly reason: string;
-	/** Row id for isbn_fix / cover_fix / synopsis_fill / update writes (keyed by id, never slug). */
+	/** Row id for every write but insert (keyed by id, never slug). */
 	readonly id: string | null;
 	/** Only the columns to write (every kind but insert), or the full row (insert). */
 	readonly patch: Readonly<Record<string, unknown>> | null;
@@ -368,4 +379,41 @@ export function planCleanup(cs: CleanupChangeset, live: readonly LiveState[]): S
 		...cs.cover_fills.map((c) => planCoverFix(c, byId.get(c.id) ?? null)),
 		...cs.synopsis_fills.map((s) => planSynopsisFill(s, byId.get(s.id) ?? null)),
 	];
+}
+
+/** Rename to the canonical series name and/or fill a null series_order. */
+export function planSeriesFix(fix: SeriesFix, live: LiveState | null): Step {
+	const base = { kind: 'series_fix' as const, slug: fix.slug, id: fix.id };
+	if (!live) return { ...base, action: 'conflict', reason: 'row no longer exists', patch: null };
+	if (live.slug !== fix.slug) {
+		return {
+			...base,
+			action: 'conflict',
+			reason: `row id now has slug "${live.slug}"`,
+			patch: null,
+		};
+	}
+	const name = live.series_name ?? null;
+	const order = live.series_order ?? null;
+	if (name === fix.after.series_name && order === fix.after.series_order) {
+		return { ...base, action: 'skip', reason: 'already applied', patch: null };
+	}
+	if (name !== fix.before.series_name || order !== fix.before.series_order) {
+		return {
+			...base,
+			action: 'conflict',
+			reason: `series is "${name ?? '∅'}" #${order ?? '∅'}, expected "${fix.before.series_name ?? '∅'}" #${fix.before.series_order ?? '∅'}`,
+			patch: null,
+		};
+	}
+	const patch: Record<string, unknown> = {};
+	if (fix.after.series_name !== name) patch.series_name = fix.after.series_name;
+	if (fix.after.series_order !== order) patch.series_order = fix.after.series_order;
+	return { ...base, action: 'apply', reason: fix.reason, patch };
+}
+
+/** The series plan, one step per fix in changeset order. */
+export function planSeries(cs: SeriesChangeset, live: readonly LiveState[]): Step[] {
+	const byId = new Map(live.map((r) => [r.id, r]));
+	return cs.series_fixes.map((f) => planSeriesFix(f, byId.get(f.id) ?? null));
 }

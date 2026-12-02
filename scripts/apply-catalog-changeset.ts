@@ -5,11 +5,14 @@
  *   npx tsx scripts/apply-catalog-changeset.ts --production --apply    # real writes (prompts)
  *   …  --changeset <path>                                             # another changeset file
  *   …  --changeset data/discovery/catalog-cleanup.json                # the cleanup changeset
+ *   …  --changeset data/discovery/catalog-series.json                 # the series changeset
  *
- * Two changeset kinds share this engine: the Wookieepedia changeset
- * (lib/wookieepedia/changeset.ts) and the cleanup changeset
+ * Three changeset kinds share this engine: the Wookieepedia changeset
+ * (lib/wookieepedia/changeset.ts), the cleanup changeset
  * (`"kind": "catalog-cleanup"`, lib/wookieepedia/cleanup.ts — ISBN repairs,
- * cover fills, drafted synopsis fills; written in that order).
+ * cover fills, drafted synopsis fills; written in that order) and the series
+ * changeset (`"kind": "catalog-series"`, lib/wookieepedia/series-changeset.ts —
+ * series_name renames and series_order fills).
  *
  * A cleanup changeset built with `--offline` (`"offline": true`) is refused
  * outright, dry-run included: its skipped lookups make the evidence partial.
@@ -51,11 +54,18 @@ import {
 	planInsert,
 	planIsbnFix,
 	planIsbnMembershipFix,
+	planSeries,
+	planSeriesFix,
 	planSynopsisFill,
 	planUpdate,
 } from '../lib/wookieepedia/apply-plan';
 import type { Changeset } from '../lib/wookieepedia/changeset';
 import { CLEANUP_KIND, type CleanupChangeset } from '../lib/wookieepedia/cleanup';
+import {
+	SERIES_KIND,
+	type SeriesChangeset,
+	seriesBlockingProblems,
+} from '../lib/wookieepedia/series-changeset';
 import {
 	backupRefusal,
 	countBooks,
@@ -77,7 +87,7 @@ const CHANGESET = resolve(
 const BACKUP = resolve(ROOT, 'data', 'catalog-backup.csv');
 const BACKUP_MAX_AGE_MS = 10 * 60 * 1000;
 const LIVE_COLUMNS =
-	'id, slug, title, canon, isbn, primary_isbn, date_published, format, cover_image, synopsis';
+	'id, slug, title, canon, isbn, primary_isbn, date_published, format, cover_image, synopsis, series_name, series_order';
 
 const supabase = makeClient(PROD);
 const w = (s: string) => process.stdout.write(`${s}\n`);
@@ -221,6 +231,22 @@ type Loaded = {
 };
 
 function load(raw: unknown, live: readonly LiveState[]): Loaded {
+	if ((raw as { kind?: unknown }).kind === SERIES_KIND) {
+		const cs = raw as SeriesChangeset;
+		return {
+			label: 'Catalog series changeset',
+			builder: 'scripts/build-series-changeset.ts',
+			asOf: cs.as_of,
+			kinds: ['series_fix'],
+			plan: planSeries(cs, live),
+			problems: seriesBlockingProblems(cs),
+			replan: async (step) =>
+				planSeriesFix(
+					cs.series_fixes.find((f) => f.id === step.id) as SeriesChangeset['series_fixes'][number],
+					await readOne('id', step.id as string),
+				),
+		};
+	}
 	if ((raw as { kind?: unknown }).kind === CLEANUP_KIND) {
 		const cs = raw as CleanupChangeset;
 		return {
