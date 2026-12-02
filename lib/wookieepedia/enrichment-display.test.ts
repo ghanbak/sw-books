@@ -12,6 +12,7 @@ import {
 	formatLicense,
 	formatRole,
 	matchesCharacter,
+	normalizeCharacterSearch,
 	normalizeSearch,
 	parseTimeline,
 	timelineAccessibilityLabel,
@@ -173,6 +174,45 @@ describe('search', () => {
 			mentioned: true,
 		};
 		expect(matchesCharacter(item, 'thrawn')).toBe(true);
+	});
+
+	const cbaoth = { key: 'k', name: "Joruus C'baoth", note: null, page: null, mentioned: false };
+	const clone = { ...cbaoth, name: 'Clone', note: "Copy of Jorus C'baoth" };
+
+	it.each(["C'baoth", 'C’baoth', 'C‘baoth', 'Cʼbaoth', 'cbaoth', 'CBAOTH', "cbaoth'", "' cbaoth"])(
+		'ignores apostrophes in the query %s, on name and note',
+		(query) => {
+			expect.soft(matchesCharacter(cbaoth, query)).toBe(true);
+			expect.soft(matchesCharacter(clone, query)).toBe(true);
+		},
+	);
+
+	it.each(['C’baoth', 'C‘baoth', 'Cʼbaoth'])(
+		'ignores apostrophes stored in the name or note %s',
+		(stored) => {
+			for (const query of ["c'baoth", 'cbaoth']) {
+				expect.soft(matchesCharacter({ ...cbaoth, name: stored }, query)).toBe(true);
+				expect.soft(matchesCharacter({ ...cbaoth, name: 'X', note: stored }, query)).toBe(true);
+			}
+		},
+	);
+
+	it('still rejects a different name and keeps word breaks', () => {
+		expect(matchesCharacter(cbaoth, "k'baoth")).toBe(false);
+		expect(matchesCharacter(cbaoth, 'c baoth')).toBe(false);
+		expect(matchesCharacter(cbaoth, 'joruuscbaoth')).toBe(false);
+	});
+
+	it.each(["'", '’', '‘', 'ʼ', "'’", " ' ", "' ", " '", "' '", '', '   '])(
+		'treats the apostrophe-only or blank query "%s" as empty',
+		(query) => {
+			expect.soft(normalizeCharacterSearch(query)).toBe('');
+			expect.soft(matchesCharacter({ ...cbaoth, name: 'Leia' }, query)).toBe(true);
+		},
+	);
+
+	it('keeps apostrophes in normalizeSearch', () => {
+		expect(normalizeSearch("C'baoth")).toBe("c'baoth");
 	});
 });
 
