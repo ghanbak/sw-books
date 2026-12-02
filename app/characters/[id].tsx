@@ -20,7 +20,7 @@ import type { Enrichment } from '@/lib/wookieepedia/enrichment';
 import {
 	type CharacterListRow,
 	buildCharacterRows,
-	normalizeSearch,
+	normalizeCharacterSearch,
 } from '@/lib/wookieepedia/enrichment-display';
 
 const SCREEN_PADDING = 20;
@@ -99,7 +99,7 @@ function CharacterList({ enrichment }: { enrichment: Enrichment }) {
 	const insets = useSafeAreaInsets();
 	const [query, setQuery] = useState('');
 	const deferredQuery = useDeferredValue(query);
-	const searching = normalizeSearch(deferredQuery) !== '';
+	const searching = normalizeCharacterSearch(deferredQuery) !== '';
 
 	const { rows, castCount, otherCount } = useMemo(
 		() => buildCharacterRows(enrichment.appearances, deferredQuery),
