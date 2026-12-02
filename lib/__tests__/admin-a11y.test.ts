@@ -33,7 +33,7 @@ describe('new-book form labels', () => {
 	});
 
 	it('every Field passes the id to its control', () => {
-		const fields = [...src.matchAll(/<Field label="([^"]+)">([\s\S]*?)<\/Field>/g)];
+		const fields = [...src.matchAll(/<Field\s+label="([^"]+)"[^>]*>([\s\S]*?)<\/Field>/g)];
 		expect(fields.length).toBeGreaterThanOrEqual(20);
 		for (const [, label, body] of fields) {
 			expect(body, label).toMatch(
