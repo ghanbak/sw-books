@@ -1,5 +1,5 @@
 import type { Book } from '@/lib/hooks';
-import { normalizeSearch } from './wookieepedia/enrichment-display';
+import { normalizeSearch, stripApostrophes } from './wookieepedia/enrichment-display';
 
 /**
  * Catalog search, extracted from the old Archives inline search so the Search tab
@@ -17,7 +17,7 @@ import { normalizeSearch } from './wookieepedia/enrichment-display';
  * lone letter stays, so "i jedi" and "x wing" keep their word break.
  */
 export function normalizeQuery(s: string): string {
-	return collapsePunctuation(normalizeSearch(s).replace(/['‘’ʼ]/g, '')).replace(
+	return collapsePunctuation(stripApostrophes(normalizeSearch(s))).replace(
 		/\b[a-z](?: [a-z]\b)+/g,
 		(run) => run.replace(/ /g, ''),
 	);
