@@ -39,17 +39,25 @@ vi.mock('./supabase', () => ({
 
 import { signInWithApple } from './auth';
 
+const appleUser = (sub: string, fullName?: string) => ({
+	user_metadata: fullName ? { full_name: fullName } : {},
+	identities: [{ provider: 'apple', id: `${sub}-row`, identity_data: { sub } }],
+});
+const signedInAs = (user: unknown) => mocks.getUser.mockResolvedValue({ data: { user } });
+const LUKE_PENDING = JSON.stringify({ appleUserId: 'apple-luke', name: 'Luke Skywalker' });
+
 beforeEach(() => {
 	vi.clearAllMocks();
 	mocks.signInAsync.mockResolvedValue({
+		user: 'apple-luke',
 		identityToken: 'apple-token',
 		fullName: { givenName: 'Luke', familyName: 'Skywalker' },
 	});
 	mocks.setItem.mockResolvedValue(undefined);
 	mocks.removeItem.mockResolvedValue(undefined);
-	mocks.getItem.mockResolvedValue('Luke Skywalker');
+	mocks.getItem.mockResolvedValue(LUKE_PENDING);
 	mocks.signInWithIdToken.mockResolvedValue({ error: null });
-	mocks.getUser.mockResolvedValue({ data: { user: { user_metadata: {} } } });
+	signedInAs(appleUser('apple-luke'));
 	mocks.updateUser.mockResolvedValue({ error: null });
 });
 
@@ -76,7 +84,69 @@ describe('signInWithApple post-sign-in name sync', () => {
 
 	it('flushes the pending name on the happy path', async () => {
 		await expect(signInWithApple()).resolves.toBeUndefined();
+		expect(mocks.setItem).toHaveBeenCalledWith('pendingAppleName', LUKE_PENDING);
 		expect(mocks.updateUser).toHaveBeenCalledWith({ data: { full_name: 'Luke Skywalker' } });
+		expect(mocks.removeItem).toHaveBeenCalledWith('pendingAppleName');
+	});
+});
+
+describe('pending Apple name ownership (#536)', () => {
+	beforeEach(() => {
+		// A returning Apple user: Apple sends no name.
+		mocks.signInAsync.mockResolvedValue({
+			user: 'apple-ben',
+			identityToken: 'apple-token',
+			fullName: null,
+		});
+	});
+
+	it.each([
+		['with no name', appleUser('apple-ben')],
+		['with a name already', appleUser('apple-ben', 'Ben Solo')],
+		['on Google', { user_metadata: {}, identities: [{ provider: 'google', id: 'apple-luke' }] }],
+		['with no identities in the result', { user_metadata: {} }],
+		['with null identities', { user_metadata: {}, identities: null }],
+	])('never saves or removes it for another account %s', async (_label, user) => {
+		signedInAs(user);
+		await signInWithApple();
+		expect(mocks.getUser).toHaveBeenCalledTimes(1);
+		expect(mocks.updateUser).not.toHaveBeenCalled();
+		expect(mocks.removeItem).not.toHaveBeenCalled();
+		expect(mocks.setItem).not.toHaveBeenCalled();
+	});
+
+	it('removes it without saving when the owner already has a name', async () => {
+		signedInAs(appleUser('apple-luke', 'Luke S'));
+		await signInWithApple();
+		expect(mocks.updateUser).not.toHaveBeenCalled();
+		expect(mocks.removeItem).toHaveBeenCalledWith('pendingAppleName');
+	});
+
+	it('keeps it when saving fails for the owner', async () => {
+		signedInAs(appleUser('apple-luke'));
+		mocks.updateUser.mockResolvedValue({ error: new Error('offline') });
+		await signInWithApple();
+		expect(mocks.updateUser).toHaveBeenCalledTimes(1);
+		expect(mocks.removeItem).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		['a bare name from an older version', 'Luke Skywalker'],
+		['an empty string', ''],
+		['broken JSON', '{"appleUserId":'],
+		['JSON null', 'null'],
+		['a JSON number', '42'],
+		['a JSON string', '"Luke"'],
+		['no owner', '{"name":"Luke"}'],
+		['an empty owner', '{"appleUserId":"","name":"Luke"}'],
+		['a non-string owner', '{"appleUserId":1,"name":"Luke"}'],
+		['a non-string name', '{"appleUserId":"apple-luke","name":{}}'],
+		['no name', '{"appleUserId":"apple-luke"}'],
+	])('removes %s, never saves it', async (_label, raw) => {
+		signedInAs(appleUser('apple-luke'));
+		mocks.getItem.mockResolvedValue(raw);
+		await signInWithApple();
+		expect(mocks.updateUser).not.toHaveBeenCalled();
 		expect(mocks.removeItem).toHaveBeenCalledWith('pendingAppleName');
 	});
 });
