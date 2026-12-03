@@ -21,6 +21,8 @@ Rules for filing:
 
 ## 2. Triage
 
+**README "Current focus" comes first:** while it names an issue, only that issue's sub-issues go to `Todo`.
+
 The queue: open issues that aren't assigned to the owner and are either not on the Roadmap yet or have Status `Triage` (or no Status). Also include any issue without sub-issues that the owner unassigned themselves from since its last 🤖 comment (an issue with sub-issues is a feature main issue: unassigning it approves the feature, and it never goes back to `Todo`) (check `gh api repos/ghanbak/sw-books/issues/<n>/timeline` for an `unassigned` event by `ghanbak`). For those, read the owner's latest comments first: their instructions override the issue body, so copy them into the body under "Owner instructions" and set Status `Todo`.
 
 For each issue:
