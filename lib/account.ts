@@ -1,5 +1,9 @@
 import type { User } from '@supabase/supabase-js';
-import { FunctionsHttpError, isAuthApiError } from '@supabase/supabase-js';
+import {
+	FunctionsHttpError,
+	isAuthApiError,
+	isAuthRetryableFetchError,
+} from '@supabase/supabase-js';
 
 import {
 	DELETE_ACCOUNT_ERROR_MESSAGES,
@@ -64,7 +68,11 @@ export async function deleteAccount(opts?: {
 	} = await supabase.auth.getSession();
 	deletionAccessToken = session?.access_token;
 	const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession();
-	if (refreshError) throw new Error(DELETE_ACCOUNT_ERROR_MESSAGES.unauthorized);
+	if (refreshError) {
+		// Offline or a gateway error: auth-js keeps the stored session, so it has not expired.
+		const reason = isAuthRetryableFetchError(refreshError) ? 'unknown' : 'unauthorized';
+		throw new Error(DELETE_ACCOUNT_ERROR_MESSAGES[reason]);
+	}
 	deletionAccessToken = refreshed.session?.access_token ?? deletionAccessToken;
 
 	const body = opts?.appleAuthorizationCode
