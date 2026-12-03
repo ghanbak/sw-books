@@ -18,6 +18,9 @@ const mocks = vi.hoisted(() => ({
 	},
 }));
 
+vi.mock('@react-native-async-storage/async-storage', () => ({
+	default: { removeItem: vi.fn(async () => {}) },
+}));
 vi.mock('@react-native-google-signin/google-signin', () => ({ GoogleSignin: mocks.google }));
 vi.mock('./supabase', () => ({
 	supabase: {

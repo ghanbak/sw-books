@@ -10,6 +10,7 @@ import {
 } from '../supabase/functions/_shared/account-deletion';
 import { requestAppleCredential } from './auth';
 import { endGoogleSession } from './google-session';
+import { clearPendingAppleName } from './pending-apple-name';
 import { shelfQueue } from './shelf-queue';
 import { supabase } from './supabase';
 
@@ -127,10 +128,11 @@ export async function signOut(): Promise<{ error: Error | null }> {
 }
 
 /**
- * Local sign-out once the account is deleted server-side: also revokes the app's Google
- * grant (best-effort), then `signOutLocally`.
+ * Local sign-out once the account is deleted server-side: also removes any unsaved Apple name
+ * and revokes the app's Google grant (both best-effort), then `signOutLocally`.
  */
 export async function signOutAfterAccountDeletion(): Promise<void> {
+	await clearPendingAppleName().catch(() => {});
 	await endGoogleSession({ revoke: true });
 	await signOutLocally();
 }

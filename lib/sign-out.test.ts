@@ -10,6 +10,9 @@ const mocks = vi.hoisted(() => ({
 	clearAll: vi.fn(),
 }));
 
+vi.mock('@react-native-async-storage/async-storage', () => ({
+	default: { removeItem: vi.fn(async () => {}) },
+}));
 vi.mock('./supabase', () => ({
 	supabase: { auth: { signOut: mocks.signOut, _removeSession: mocks.removeSession } },
 }));
