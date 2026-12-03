@@ -1,16 +1,16 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import type { Session, User } from '@supabase/supabase-js';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
 import { type ReactNode, createContext, useContext, useEffect, useState } from 'react';
 
+import { findAppleSubject } from '../supabase/functions/_shared/account-deletion';
+import {
+	clearPendingAppleName,
+	readPendingAppleName,
+	savePendingAppleName,
+} from './pending-apple-name';
 import { supabase } from './supabase';
-
-// Apple only returns fullName on the very first sign-in for a given Apple ID + app.
-// We persist it locally before the Supabase round-trip so a crash or network failure
-// between Supabase auth and the metadata write doesn't lose the name forever.
-const PENDING_APPLE_NAME_KEY = 'pendingAppleName';
 
 type AuthContextValue = {
 	session: Session | null;
@@ -124,7 +124,7 @@ export async function signInWithApple() {
 
 	// Persist before the Supabase call — Apple won't return this again.
 	if (fullName) {
-		await AsyncStorage.setItem(PENDING_APPLE_NAME_KEY, fullName);
+		await savePendingAppleName({ appleUserId: credential.user, name: fullName });
 	}
 
 	const { error } = await supabase.auth.signInWithIdToken({
@@ -140,7 +140,7 @@ export async function signInWithApple() {
 }
 
 async function flushPendingAppleName() {
-	const pending = await AsyncStorage.getItem(PENDING_APPLE_NAME_KEY);
+	const pending = await readPendingAppleName();
 	if (!pending) return;
 
 	const {
@@ -148,15 +148,18 @@ async function flushPendingAppleName() {
 	} = await supabase.auth.getUser();
 	if (!user) return;
 
+	// Someone else's name (or no identities to check): keep it for its owner's next sign-in.
+	if (findAppleSubject(user) !== pending.appleUserId) return;
+
 	if (user.user_metadata?.full_name) {
-		await AsyncStorage.removeItem(PENDING_APPLE_NAME_KEY);
+		await clearPendingAppleName();
 		return;
 	}
 
 	const { error } = await supabase.auth.updateUser({
-		data: { full_name: pending },
+		data: { full_name: pending.name },
 	});
 	if (!error) {
-		await AsyncStorage.removeItem(PENDING_APPLE_NAME_KEY);
+		await clearPendingAppleName();
 	}
 }

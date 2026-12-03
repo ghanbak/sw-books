@@ -51,9 +51,18 @@ let warn: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
 	vi.clearAllMocks();
 	warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-	mocks.getItem.mockResolvedValue('Luke Skywalker');
+	mocks.getItem.mockResolvedValue(
+		JSON.stringify({ appleUserId: 'apple-luke', name: 'Luke Skywalker' }),
+	);
 	mocks.removeItem.mockResolvedValue(undefined);
-	mocks.getUser.mockResolvedValue({ data: { user: { user_metadata: {} } } });
+	mocks.getUser.mockResolvedValue({
+		data: {
+			user: {
+				user_metadata: {},
+				identities: [{ provider: 'apple', id: 'apple-luke', identity_data: { sub: 'apple-luke' } }],
+			},
+		},
+	});
 	mocks.updateUser.mockResolvedValue({ error: null });
 });
 
