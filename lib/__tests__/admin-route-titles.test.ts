@@ -8,7 +8,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // page's generateMetadata is driven for real with a fake Supabase client.
 
 const APP = resolve(__dirname, '../../admin/app');
-const ROOT_TITLE = 'Ossus Archives — Admin';
+const ROOT_TITLE = 'Ossus Archives';
+const ADMIN_DEFAULT_TITLE = 'Ossus Archives — Admin';
 
 // A missing file reads as empty so it fails on the assertions below.
 function read(path: string) {
@@ -184,6 +185,7 @@ describe('admin route titles (#448)', () => {
 		for (const t of titles) {
 			expect(t.trim()).not.toBe('');
 			expect(t).not.toBe(ROOT_TITLE);
+			expect(t).not.toBe(ADMIN_DEFAULT_TITLE);
 		}
 		expect(new Set(titles).size).toBe(titles.length);
 	});
