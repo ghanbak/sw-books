@@ -6,7 +6,7 @@ Follow [README.md](README.md) shared rules first (lock, worktrees, never-list, a
 
 ## Steps
 
-**README "Current focus" comes first:** while it names an issue, work that feature first, never assign the owner to a PR (convert it to a draft instead, as README says), and leave paused features alone.
+**README "Current focus" comes first:** while the issue it names is open, work that feature first, never assign the owner to a PR (convert it to a draft instead, as README says), and leave paused features alone.
 
 1. List open PRs: `gh pr list --repo ghanbak/sw-books --state open --json number,title,author,headRefName,labels,assignees,mergeable,autoMergeRequest,statusCheckRollup,updatedAt`.
 2. For each PR, by author:
@@ -31,7 +31,7 @@ Follow [README.md](README.md) shared rules first (lock, worktrees, never-list, a
 **Owner PRs** (author `ghanbak`, not `agent/*` or `feature/*`)
 - Never push. Comment only if CI fails or there's a conflict, once per head SHA.
 
-3. **Features** (each open main issue with sub-issues; see README "Feature branches"):
+3. **Features** (each open main issue with sub-issues; see README "Feature branches"; #560 is not a feature, and #446 and #309 have their own rule there, which wins over the sync, Approved and "keep it green" lines here):
    - Sub-issue PR merged into the feature branch → set that sub-issue's Roadmap Status to `Done` (it stays open; it closes when the feature merges).
    - Feature branch behind `main` or conflicting with it → open `agent/sync-<parent>` from the feature branch, merge `origin/main` into it, resolve conflicts, verify, and PR it into the feature branch (it auto-merges). If the conflict needs a product call, ask on the main issue (comment, checklist line, `needs-owner`).
    - **Owner checklist:** every box checked → remove `needs-owner`. For each checked item whose linked request has no `🤖 pr-caretaker: noted` reply yet, read the owner's comments after the request (`ghanbak` comments not starting with `🤖`): an override or new work → make sure a sub-issue covers it (create one if not); nothing → the recommendation stands. Then reply once, `🤖 pr-caretaker: noted` plus what happens next.

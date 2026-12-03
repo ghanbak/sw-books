@@ -21,9 +21,9 @@ Rules for filing:
 
 ## 2. Triage
 
-**README "Current focus" comes first:** while it names an issue, only that issue's sub-issues go to `Todo`.
+**README "Current focus" comes first:** while the issue it names is open, only that issue's sub-issues go to `Todo`.
 
-The queue: open issues that aren't assigned to the owner and are either not on the Roadmap yet or have Status `Triage` (or no Status). Also include any issue without sub-issues that the owner unassigned themselves from since its last 🤖 comment (an issue with sub-issues is a feature main issue: unassigning it approves the feature, and it never goes back to `Todo`) (check `gh api repos/ghanbak/sw-books/issues/<n>/timeline` for an `unassigned` event by `ghanbak`). For those, read the owner's latest comments first: their instructions override the issue body, so copy them into the body under "Owner instructions" and set Status `Todo`.
+The queue: open issues that aren't assigned to the owner and are either not on the Roadmap yet or have Status `Triage` (or no Status). Also include any issue without sub-issues that the owner unassigned themselves from since its last 🤖 comment (an issue with sub-issues is a feature main issue: unassigning it approves the feature, and it never goes back to `Todo`) (check `gh api repos/ghanbak/sw-books/issues/<n>/timeline` for an `unassigned` event by `ghanbak`). For those, read the owner's latest comments first: their instructions override the issue body, so copy them into the body under "Owner instructions" and set Status `Todo` (never for a sub-issue of #560: leave those in `Backlog`).
 
 For each issue:
 - Set the type label, owner agent label (`agent:tregg|luis|dylan|brandon`) and product label (`product:app|web|admin`, `area:data`); add `launch` if it blocks the App Store or Play launch. No other labels.
@@ -34,6 +34,7 @@ For each issue:
   - Write the shared contract into the parent issue body under "Contract": data shape or API, screens and states, and which sub-issue owns what.
   - Create one sub-issue per piece of work, usually one per agent, each with its own labels, acceptance criteria and Effort S or M, and attach it to the parent (`gh api repos/ghanbak/sw-books/issues/<parent>/sub_issues -F sub_issue_id=<child issue id>`, where the id comes from `gh api repos/ghanbak/sw-books/issues/<child> --jq .id`). Add `Blocked by #<n>` only where parallel work truly isn't possible.
   - Sub-issues go to `Todo` (unless blocked). The main issue is assigned to `ghanbak`, gets an empty `## Owner checklist` section at the end of its body and Status `In Progress`, and stays assigned until the owner approves the feature. Comment on it (`🤖 scout-triage: @ghanbak`) with the breakdown.
+- **A finding that fits an open feature** (a main issue with sub-issues; not #560) and has no parent yet becomes a sub-issue of it; never move an issue that already has a parent. Set its Status as for any issue below. If that feature's PR is already open, only a problem the feature itself causes joins it; anything else stays standalone. While #111 is open, what may join #111 is decided by README "Current focus" alone, even when its PR is open. A bug or chore that fits no feature stays standalone and goes to `main`.
 - **Native work** (a new native module or config plugin, native `app.json` fields, icons or splash, an Expo SDK upgrade): it belongs inside the feature it serves, as one of its sub-issues. A standalone native change (an SDK upgrade, a native bugfix) is its own issue; its PR goes to `main`, where the `fingerprint` check holds it for the owner (releases.md). Triage never creates release issues; the caretaker does when native code merges.
 - Otherwise Status `Todo` if Effort is S or M, else `Backlog` with a comment proposing how to split it.
 
