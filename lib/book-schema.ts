@@ -25,6 +25,8 @@ const COVER_URL = z.url({ protocol: /^https?$/, error: 'expected an http(s) URL'
 
 export const INVALID_ISBN_MESSAGE = 'expected a valid ISBN-10 or ISBN-13';
 
+export const PRIMARY_ISBN_MISMATCH = 'primary_isbn must be one of isbn[]';
+
 /**
  * One ISBN as typed → bare ISBN-13, the only form the app scanner's exact
  * `.contains('isbn', [isbn])` can match. Same checksum rule as the scanner;
@@ -75,7 +77,7 @@ export const patchSchema = z
 	// Lenient: a patch may omit isbn while setting primary_isbn (partial update).
 	// Runs on the normalized values, so '0345391802' matches '978-0-345-39180-3'.
 	.refine((p) => !p.isbn || !p.primary_isbn || p.isbn.includes(p.primary_isbn), {
-		message: 'primary_isbn must be one of isbn[]',
+		message: PRIMARY_ISBN_MISMATCH,
 		path: ['primary_isbn'],
 	});
 
@@ -108,7 +110,7 @@ export const createSchema = z
 		timeline_order: z.number().nullable().default(null),
 	})
 	.refine((d) => d.primary_isbn == null || d.isbn.includes(d.primary_isbn), {
-		message: 'primary_isbn must be one of isbn[]',
+		message: PRIMARY_ISBN_MISMATCH,
 		path: ['primary_isbn'],
 	});
 
@@ -216,4 +218,83 @@ export function manualEditPatch(book: ManualBook, draft: ManualDraft): Record<st
 		if (!sameValue(next, current)) patch[f] = next;
 	}
 	return patch;
+}
+
+// ---------------------------------------------------------------------------
+// New-book form (/admin/books/new, #523)
+
+/** Visible label of each field, without its hint. Canon/Type are fixed lists and can't fail. */
+export const NEW_BOOK_LABELS = {
+	title: 'Title',
+	slug: 'Slug',
+	author: 'Author',
+	series_name: 'Series name',
+	series_order: 'Series #',
+	timeline_order: 'Timeline',
+	era: 'Era',
+	publisher: 'Publisher',
+	date_published: 'Published',
+	language: 'Language',
+	isbn: 'ISBNs',
+	primary_isbn: 'Primary ISBN',
+	format: 'Formats',
+	cover_image: 'Cover image URL',
+	synopsis: 'Synopsis',
+} as const;
+
+export type NewBookField = keyof typeof NEW_BOOK_LABELS;
+export type NewBookErrors = Partial<Record<string, string>>;
+
+/** Layout order (row by row on the two-column grid): the first invalid one gets focus. */
+export const NEW_BOOK_FIELD_ORDER = [
+	'title',
+	'slug',
+	'author',
+	'series_name',
+	'series_order',
+	'timeline_order',
+	'era',
+	'publisher',
+	'date_published',
+	'language',
+	'isbn',
+	'primary_isbn',
+	'format',
+	'cover_image',
+	'synopsis',
+] as const satisfies readonly NewBookField[];
+
+/** Plain wording where the schema's own message is technical. */
+const MESSAGES: NewBookErrors = {
+	title: 'Title is required',
+	slug: 'Enter a slug: lowercase letters, numbers and single hyphens',
+	series_order: 'Enter a whole number',
+	timeline_order: 'Enter a number',
+};
+
+const PRIMARY_MISMATCH = 'Must be one of the ISBNs';
+
+/**
+ * Zod skips the "Primary ISBN is one of the ISBNs" rule while another field is invalid,
+ * so check that pair on its own or it would only show up on the next save.
+ */
+function primaryIsbnError(input: unknown): string | undefined {
+	const { isbn, primary_isbn } = (input ?? {}) as Record<string, unknown>;
+	const probe = { title: 'x', slug: 'x', canon: 'Canon', type: 'Adult Novel' };
+	const res = createSchema.safeParse({ ...probe, isbn, primary_isbn });
+	return res.success ? undefined : issuesByField(res.error).primary_isbn;
+}
+
+/** Every `createSchema` error on `input`, keyed by field and worded for the form. */
+export function newBookErrors(error: z.ZodError, input: unknown): NewBookErrors {
+	const out = issuesByField(error);
+	for (const field of Object.keys(out)) out[field] = MESSAGES[field] ?? out[field];
+	const primary = primaryIsbnError(input);
+	if (primary) out.primary_isbn = primary === PRIMARY_ISBN_MISMATCH ? PRIMARY_MISMATCH : primary;
+	return out;
+}
+
+/** `Label: message` for a server response; `field` is the first invalid one in layout order. */
+export function newBookErrorMessage(errors: NewBookErrors, field: NewBookField | null): string {
+	return field ? `${NEW_BOOK_LABELS[field]}: ${errors[field]}` : 'Invalid book';
 }

@@ -1,9 +1,17 @@
 'use server';
 
 import { getAdmin } from '@/lib/auth';
+import { firstInvalidField } from '@/lib/form-a11y';
 import { type DbTarget, getDbTarget, getSupabaseAdmin } from '@/lib/supabase-admin';
 import { type ActionError, dbError } from '@app/action-errors';
-import { createSchema, firstIssueMessage, patchSchema } from '@app/book-schema';
+import {
+	NEW_BOOK_FIELD_ORDER,
+	createSchema,
+	firstIssueMessage,
+	newBookErrorMessage,
+	newBookErrors,
+	patchSchema,
+} from '@app/book-schema';
 import { ensureUniqueSlug } from '@app/slug';
 import { guardedUpdate } from '@app/stale-write';
 import type { Database, Json } from '@app/types';
@@ -80,10 +88,9 @@ export async function createBook(raw: unknown, expectedTarget: DbTarget): Promis
 	if (changed) return { ok: false, error: changed };
 	const parsed = createSchema.safeParse(raw);
 	if (!parsed.success) {
-		return {
-			ok: false,
-			error: { code: 'INVALID', message: firstIssueMessage(parsed.error, 'invalid book') },
-		};
+		const errors = newBookErrors(parsed.error, raw);
+		const first = firstInvalidField(errors, NEW_BOOK_FIELD_ORDER);
+		return { ok: false, error: { code: 'INVALID', message: newBookErrorMessage(errors, first) } };
 	}
 	const input = parsed.data;
 
