@@ -187,22 +187,36 @@ export function stripApostrophes(s: string): string {
 	return s.replace(/['‘’ʼ]/g, '');
 }
 
-/**
- * `normalizeSearch` minus apostrophes; '' means there is no query. Trims again because
- * deleting an apostrophe can expose whitespace ("cbaoth '").
- */
-export function normalizeCharacterSearch(s: string): string {
-	return stripApostrophes(normalizeSearch(s)).trim();
+/** Hyphen-minus, the U+2010–U+2015 hyphens and dashes, and the minus sign. */
+const DASHES = /[-‐-―−]/g;
+
+/** `normalizeSearch` minus apostrophes, each dash replaced, whitespace runs collapsed. */
+function characterForm(s: string, dash: '' | ' '): string {
+	return stripApostrophes(normalizeSearch(s)).replace(DASHES, dash).replace(/\s+/g, ' ').trim();
 }
 
-/** Case-, diacritic- and apostrophe-insensitive match on name + note. Empty query matches all. */
+/**
+ * `normalizeSearch` minus apostrophes, with dashes read as spaces; '' means there is no
+ * query (blank, or only apostrophes and dashes).
+ */
+export function normalizeCharacterSearch(s: string): string {
+	return characterForm(s, ' ');
+}
+
+/**
+ * Case-, diacritic-, apostrophe- and dash-insensitive match on name + note. Empty query
+ * matches all.
+ *
+ * Text matches on either form: dashes as spaces finds "obi wan", and dashes removed finds
+ * "r2d2". Real spaces stay in both, so "wankenobi" doesn't match "Obi-Wan Kenobi".
+ */
 export function matchesCharacter(item: CharacterItem, query: string): boolean {
-	const q = normalizeCharacterSearch(query);
-	if (!q) return true;
-	return (
-		normalizeCharacterSearch(item.name).includes(q) ||
-		(item.note !== null && normalizeCharacterSearch(item.note).includes(q))
-	);
+	const spaced = normalizeCharacterSearch(query);
+	if (!spaced) return true;
+	const joined = characterForm(query, '');
+	const matches = (text: string) =>
+		normalizeCharacterSearch(text).includes(spaced) || characterForm(text, '').includes(joined);
+	return matches(item.name) || (item.note !== null && matches(item.note));
 }
 
 /** The detail card's preview: first `limit` cast entries, and whether the sheet holds more. */
