@@ -5,6 +5,7 @@ Goal: turn up to 4 `Todo` items per run into verified, reviewed PRs, worked in p
 Follow [README.md](README.md) shared rules first. Check backpressure before starting: 6 or more `agent/*` or `feature/*` PRs assigned to the owner → take only work that won't need the owner's review (bugs, perf, maintenance, feature sub-issues) this run, and say so.
 
 ## Pick work
+- **README "Current focus" comes first:** while it names an issue, take only that issue's sub-issues.
 - From the Roadmap project (project 4), items with Status `Todo`. Skip any issue assigned to the owner and any issue that has sub-issues (`gh api repos/ghanbak/sw-books/issues/<n>/sub_issues --jq length` > 0: it's a feature main issue, never implemented directly; its sub-issues are fair game), and any sub-issue whose `Blocked by #<n>` issue isn't done yet. No approval is needed to start.
 - Take up to 4: first the highest-priority item for each agent (`agent:tregg`, `agent:luis`, `agent:dylan`, `agent:brandon`), then fill any remaining slots by priority (then oldest). So every agent with queued work gets something each run.
 - Set each to `In Progress` before starting. Too large for one run (Effort L, or useless without the owner's secrets or console work)? Land what can land in a PR, list the rest in the body, and file a follow-up issue.
