@@ -87,8 +87,8 @@ function normalizeIsbns(values: Array<string | undefined>): string[] {
 	for (const v of values) {
 		if (!v) continue;
 		const norm = toIsbn13(v);
-		// Keep English-group ISBNs only (US/UK/Canada/… audience).
-		if (norm && isEnglishIsbn(norm)) out.add(norm);
+		// Keep English-group ISBNs, plus 979-8 (US), which isEnglishIsbn leaves out.
+		if (norm && (isEnglishIsbn(norm) || norm.startsWith('9798'))) out.add(norm);
 	}
 	return [...out];
 }
@@ -120,7 +120,7 @@ export async function buildOlCandidate(isbn: string): Promise<BookCandidate> {
 
 	// Aggregate ISBNs across every edition of the work (hardcover, paperback,
 	// mass-market, …), not just the one we looked up. normalizeIsbns then keeps
-	// the English-group ones. Falls back to the single edition if no work key.
+	// the English-group and 979-8 ones. Falls back to the single edition if no work key.
 	const isbnPool = [...(edition.isbn_13 ?? []), ...(edition.isbn_10 ?? []), isbn];
 	const workKey = edition.works?.[0]?.key;
 	if (workKey) {
