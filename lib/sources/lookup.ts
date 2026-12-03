@@ -9,6 +9,7 @@
  */
 import { parseDate } from '../catalog';
 import { isEnglishIsbn, toIsbn13 } from '../isbn';
+import { authorSurnameSet, normalizeTitleKey } from '../wookieepedia/match';
 import { fetchVolumes } from './google-books';
 import {
 	coverByIdUrl,
@@ -41,6 +42,7 @@ type OlSearch = {
 	docs?: Array<{
 		key?: string;
 		title?: string;
+		subtitle?: string;
 		author_name?: string[];
 		cover_i?: number;
 		isbn?: string[];
@@ -145,16 +147,90 @@ export async function buildGbCandidate(isbn: string): Promise<BookCandidate> {
 	return info ? mapGbVolumeInfo(info, [isbn]) : {};
 }
 
+// --- strict matching of search hits (for unattended saves) ---
+type SearchHit = { title?: string; subtitle?: string; authors?: readonly string[] };
+type BookIdentity = { title: string; authors: readonly string[] | null };
+
+/** Drop "Star Wars" branding; every other word stays, since it may name a sibling book. */
+function debrandTitle(title: string): string {
+	return title
+		.replace(/\s*\(\s*star wars(?: legends)?\s*\)/gi, '')
+		.replace(/^star wars(?: legends)?(?:\s*[:,]|\s+[-–—])\s*/i, '')
+		.replace(/:\s*(?:a )?star wars(?: legends)?(?: novel| book)?\s*(?=[:(]|$)/gi, '')
+		.trim();
+}
+
+/** Words that mark a separate catalog book sharing a title ("…: Expanded Edition"). */
+const EDITION =
+	/\b(?:junior|graphic|omnibus|anniversary|edition|adaptation|abridged|box(?:ed)? set)\b/i;
+
+const titleSegments = (title: string): string[] => title.split(/\s*:\s+/).filter(Boolean);
+
+/** Order-free key: publishers list "Aftermath: Life Debt" as "Life Debt: Aftermath". */
+const segmentKey = (title: string): string =>
+	titleSegments(title).map(normalizeTitleKey).sort().join('|');
+
+/**
+ * How surely a title is the book's: 2 = same title, 1 = same once a trailing
+ * "(series)" note is dropped, 0 = different. Tighter than `titlesCorrespond`,
+ * which lets "Life Debt: Aftermath" stand for "Aftermath" — fine for a hint,
+ * not for a save nobody reviews. A bare series prefix never counts.
+ */
+function titleRank(hitTitle: string, bookTitle: string): 0 | 1 | 2 {
+	if (EDITION.test(hitTitle) && !EDITION.test(bookTitle)) return 0;
+	const hit = debrandTitle(hitTitle);
+	const book = debrandTitle(bookTitle);
+	const bookKey = normalizeTitleKey(book);
+	if (!bookKey) return 0;
+	if (normalizeTitleKey(hit) === bookKey || segmentKey(hit) === segmentKey(book)) return 2;
+
+	// Keep a note with a colon: "Thrawn Ascendancy (Book II: Greater Good)" names the book.
+	const bare = normalizeTitleKey(hit.replace(/\s*\([^():]*\)\s*$/, ''));
+	if (bare === bookKey) return 1;
+	// "Traitor (The New Jedi Order)" is "The New Jedi Order: Traitor": the series must be named.
+	const named = `-${normalizeTitleKey(hit)}-`;
+	const segments = titleSegments(book);
+	for (let i = 1; i < segments.length; i++) {
+		const series = normalizeTitleKey(segments.slice(0, i).join(': '));
+		const rest = normalizeTitleKey(segments.slice(i).join(': '));
+		if (rest && rest === bare && series && named.includes(`-${series}-`)) return 1;
+	}
+	return 0;
+}
+
+/** The best hit whose title matches the book's and which shares an author surname. */
+function pickMatch<T>(
+	hits: readonly T[],
+	book: BookIdentity,
+	read: (hit: T) => SearchHit,
+): T | undefined {
+	const surnames = authorSurnameSet(book.authors);
+	const ranked = hits.map((hit) => {
+		const { title, subtitle, authors } = read(hit);
+		const sharesAuthor = [...authorSurnameSet(authors ?? null)].some((s) => surnames.has(s));
+		const full = [title, subtitle].filter(Boolean).join(': ');
+		return { hit, rank: sharesAuthor ? titleRank(full, book.title) : 0 };
+	});
+	return (ranked.find((r) => r.rank === 2) ?? ranked.find((r) => r.rank === 1))?.hit;
+}
+
 // --- title/author builders (used when the book has no ISBN) ---
+// With `mustMatch`, only a hit that is verifiably that book is used; otherwise
+// the first hit is (a person reviews it).
 export async function buildOlCandidateFromSearch(
 	title: string,
 	author: string,
+	mustMatch?: BookIdentity,
 ): Promise<BookCandidate> {
+	if (mustMatch && !authorSurnameSet(mustMatch.authors).size) return {};
 	const search = await searchByTitleAuthor<OlSearch>(title, author, {
 		// search.json omits these from its default response — request them explicitly.
-		fields: 'key,cover_i,isbn,publisher,first_publish_year,language',
+		fields: 'key,title,subtitle,author_name,cover_i,isbn,publisher,first_publish_year,language',
 	});
-	const doc = search?.docs?.[0];
+	const docs = search?.docs ?? [];
+	const doc = mustMatch
+		? pickMatch(docs, mustMatch, (d) => ({ ...d, authors: d.author_name }))
+		: docs[0];
 	if (!doc) return {};
 	const isbns = normalizeIsbns(doc.isbn ?? []);
 	const candidate: BookCandidate = {
@@ -181,12 +257,15 @@ export async function buildOlCandidateFromSearch(
 export async function buildGbCandidateFromSearch(
 	title: string,
 	author: string,
+	mustMatch?: BookIdentity,
 ): Promise<BookCandidate> {
+	if (mustMatch && !authorSurnameSet(mustMatch.authors).size) return {};
 	// Plain keyword search ranks better than intitle/inauthor for subtitled
 	// titles ("Aftermath: Empire's End") and titles with apostrophes.
 	const q = encodeURIComponent(`${title} ${author}`.trim());
-	const res = await fetchVolumes<GbVolumes>(q, { maxResults: 1 });
-	const info = res?.items?.[0]?.volumeInfo;
+	const res = await fetchVolumes<GbVolumes>(q, { maxResults: mustMatch ? 10 : 1 });
+	const infos = (res?.items ?? []).flatMap((i) => i.volumeInfo ?? []);
+	const info = mustMatch ? pickMatch(infos, mustMatch, (i) => i) : infos[0];
 	return info ? mapGbVolumeInfo(info) : {};
 }
 
@@ -205,17 +284,21 @@ function settled(
  * Fetch OL + GB candidates in parallel. Anchors on `isbn` (already ISBN-13)
  * when given, else searches both sources by title + author. Either source
  * failing/empty still returns whichever succeeded.
+ *
+ * Pass `mustMatch` (the book's full author list) when nobody reviews the result:
+ * a title search then yields only a hit with the book's title and an author,
+ * so a book without an author gets nothing. ISBN lookups are unaffected.
  */
-export async function lookupCandidatesFor(input: {
-	isbn: string | null;
-	title: string;
-	author: string;
-}): Promise<LookupResult> {
+export async function lookupCandidatesFor(
+	input: { isbn: string | null; title: string; author: string },
+	options: { mustMatch?: { authors: readonly string[] | null } } = {},
+): Promise<LookupResult> {
+	const book = options.mustMatch && { title: input.title, authors: options.mustMatch.authors };
 	const [ol, gb] = input.isbn
 		? await Promise.allSettled([buildOlCandidate(input.isbn), buildGbCandidate(input.isbn)])
 		: await Promise.allSettled([
-				buildOlCandidateFromSearch(input.title, input.author),
-				buildGbCandidateFromSearch(input.title, input.author),
+				buildOlCandidateFromSearch(input.title, input.author, book),
+				buildGbCandidateFromSearch(input.title, input.author, book),
 			]);
 	return settled(ol, gb);
 }
