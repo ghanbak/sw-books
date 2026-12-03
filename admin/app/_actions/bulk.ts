@@ -93,11 +93,15 @@ export async function fillEmpty(slug: string): Promise<FillResult> {
 	if (!book) return { slug, status: 'error', message: 'not found' };
 
 	// Same probe as lookupCandidates: anchor on the ISBN, else title + author.
-	const candidates = await lookupCandidatesFor({
-		isbn: book.primary_isbn ?? book.isbn?.[0] ?? null,
-		title: book.title,
-		author: book.author?.[0] ?? '',
-	});
+	// Saved unreviewed, so a title-search hit must be this book (#531).
+	const candidates = await lookupCandidatesFor(
+		{
+			isbn: book.primary_isbn ?? book.isbn?.[0] ?? null,
+			title: book.title,
+			author: book.author?.[0] ?? '',
+		},
+		{ mustMatch: { authors: book.author } },
+	);
 
 	// Same source rule as the per-book Fill empty: first non-blank of OL, GB.
 	const { cover_image, ...scalars } = buildFillEmptyScalarPatch(book, candidates);
