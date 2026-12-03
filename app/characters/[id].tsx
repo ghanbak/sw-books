@@ -20,7 +20,7 @@ import type { Enrichment } from '@/lib/wookieepedia/enrichment';
 import {
 	type CharacterListRow,
 	buildCharacterRows,
-	normalizeSearch,
+	normalizeCharacterSearch,
 } from '@/lib/wookieepedia/enrichment-display';
 
 const SCREEN_PADDING = 20;
@@ -99,7 +99,8 @@ function CharacterList({ enrichment }: { enrichment: Enrichment }) {
 	const insets = useSafeAreaInsets();
 	const [query, setQuery] = useState('');
 	const deferredQuery = useDeferredValue(query);
-	const searching = normalizeSearch(deferredQuery) !== '';
+	const normalizedQuery = normalizeCharacterSearch(deferredQuery);
+	const searching = normalizedQuery !== '';
 
 	const { rows, castCount, otherCount } = useMemo(
 		() => buildCharacterRows(enrichment.appearances, deferredQuery),
@@ -112,15 +113,16 @@ function CharacterList({ enrichment }: { enrichment: Enrichment }) {
 		[rows, searching],
 	);
 
-	// Speak the result count once typing settles.
+	// Speak the result count once typing settles. The normalized query is a dep so a new query
+	// with the same count still announces, and an edit that matches the same way doesn't.
 	useEffect(() => {
-		if (!searching) return;
+		if (normalizedQuery === '') return;
 		const timer = setTimeout(
 			() => announce(`${matches.toLocaleString()} ${matches === 1 ? 'match' : 'matches'}`),
 			ANNOUNCE_DELAY_MS,
 		);
 		return () => clearTimeout(timer);
-	}, [searching, matches]);
+	}, [normalizedQuery, matches]);
 
 	const footerPadding = insets.bottom + 16;
 	const renderItem = useCallback(

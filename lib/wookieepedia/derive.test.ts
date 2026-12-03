@@ -120,4 +120,54 @@ describe('deriveBook', () => {
 		expect(row.series_order).toBeNull();
 		expect(row.synopsis).toBeNull();
 	});
+
+	describe('series_name (#501)', () => {
+		const existingSeries = ['Aftermath', 'Thrawn Trilogy', 'X-Wing'];
+
+		it('maps a Star Wars:-prefixed wiki series onto the existing catalog series', () => {
+			const row = deriveBook(
+				parsed({ infobox: { series: '[[Star Wars: X-Wing novel series]]' } }),
+				LEGENDS,
+				{ existingSeries },
+			);
+			expect(row.series_name).toBe('X-Wing');
+		});
+
+		it('matches italic markup and a leading The case-insensitively', () => {
+			const row = deriveBook(
+				parsed({ infobox: { series: "''[[Star Wars: The Thrawn Trilogy]]''" } }),
+				LEGENDS,
+				{ existingSeries },
+			);
+			expect(row.series_name).toBe('Thrawn Trilogy');
+		});
+
+		it('keeps a cleaned name (prefix dropped) when no series matches', () => {
+			const row = deriveBook(
+				parsed({ infobox: { series: '[[Star Wars: X-Wing novel series]]' } }),
+				LEGENDS,
+				{ existingSeries: ['Aftermath'] },
+			);
+			expect(row.series_name).toBe('X-Wing novel series');
+			const none = deriveBook(
+				parsed({ infobox: { series: '[[Star Wars: The Dark Nest Trilogy]]' } }),
+				LEGENDS,
+			);
+			expect(none.series_name).toBe('The Dark Nest Trilogy');
+		});
+
+		it('leaves series_order null: the infobox has no order field', () => {
+			const row = deriveBook(
+				parsed({
+					infobox: {
+						series: '[[Star Wars: X-Wing novel series]]',
+						'preceded by': "''[[X-Wing: Solo Command]]''",
+					},
+				}),
+				LEGENDS,
+				{ existingSeries },
+			);
+			expect(row.series_order).toBeNull();
+		});
+	});
 });

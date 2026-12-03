@@ -9,6 +9,7 @@
  * compilation together if the schema shifts.
  */
 import type { BookFields } from '../catalog';
+import { canonicalSeriesName } from '../series';
 import { slugify } from '../slug';
 import type { BookType, CategoryBucket } from './categories';
 import {
@@ -117,8 +118,26 @@ function cleanScalar(raw: string | null): string | null {
 	return text || null;
 }
 
-/** Assemble one catalog-shaped discovery row from parsed facts + crawl bucket. */
-export function deriveBook(parsed: ParsedBook, bucket: CategoryBucket): DiscoveredBook {
+/** Catalog context a derive needs beyond the page itself. */
+export type DeriveContext = {
+	/** Series names already in the catalog; an infobox series that matches one
+	 *  after `seriesKey` normalisation is filed under it (#501). */
+	readonly existingSeries?: readonly string[];
+};
+
+/**
+ * Assemble one catalog-shaped discovery row from parsed facts + crawl bucket.
+ *
+ * `series_name` maps the infobox `series` (a Wookieepedia article title such
+ * as `Star Wars: X-Wing novel series`) onto an existing catalog series via
+ * `canonicalSeriesName`. `series_order` stays null: the `{{Book}}` infobox has
+ * no order field, only `preceded by` / `followed by` links.
+ */
+export function deriveBook(
+	parsed: ParsedBook,
+	bucket: CategoryBucket,
+	context: DeriveContext = {},
+): DiscoveredBook {
 	const isbn = deriveIsbns(parsed.infobox);
 	const type: BookType | '' = bucket.type ?? ''; // Legends type resolved at promotion.
 	return {
@@ -133,7 +152,10 @@ export function deriveBook(parsed: ParsedBook, bucket: CategoryBucket): Discover
 		primary_isbn: isbn[0] ?? null,
 		language: 'English',
 		publisher: cleanScalar(parsed.infobox.publisher ?? null),
-		series_name: cleanScalar(parsed.infobox.series ?? null),
+		series_name: canonicalSeriesName(
+			cleanScalar(parsed.infobox.series ?? null),
+			context.existingSeries,
+		),
 		series_order: null,
 		timeline_order: parseTimeline(parsed.infobox.timeline ?? ''),
 		synopsis: null,

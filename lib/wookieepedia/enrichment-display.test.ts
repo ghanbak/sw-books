@@ -12,6 +12,7 @@ import {
 	formatLicense,
 	formatRole,
 	matchesCharacter,
+	normalizeCharacterSearch,
 	normalizeSearch,
 	parseTimeline,
 	timelineAccessibilityLabel,
@@ -173,6 +174,115 @@ describe('search', () => {
 			mentioned: true,
 		};
 		expect(matchesCharacter(item, 'thrawn')).toBe(true);
+	});
+
+	const cbaoth = { key: 'k', name: "Joruus C'baoth", note: null, page: null, mentioned: false };
+	const clone = { ...cbaoth, name: 'Clone', note: "Copy of Jorus C'baoth" };
+
+	it.each(["C'baoth", 'C’baoth', 'C‘baoth', 'Cʼbaoth', 'cbaoth', 'CBAOTH', "cbaoth'", "' cbaoth"])(
+		'ignores apostrophes in the query %s, on name and note',
+		(query) => {
+			expect.soft(matchesCharacter(cbaoth, query)).toBe(true);
+			expect.soft(matchesCharacter(clone, query)).toBe(true);
+		},
+	);
+
+	it.each(['C’baoth', 'C‘baoth', 'Cʼbaoth'])(
+		'ignores apostrophes stored in the name or note %s',
+		(stored) => {
+			for (const query of ["c'baoth", 'cbaoth']) {
+				expect.soft(matchesCharacter({ ...cbaoth, name: stored }, query)).toBe(true);
+				expect.soft(matchesCharacter({ ...cbaoth, name: 'X', note: stored }, query)).toBe(true);
+			}
+		},
+	);
+
+	it('still rejects a different name and keeps word breaks', () => {
+		expect(matchesCharacter(cbaoth, "k'baoth")).toBe(false);
+		expect(matchesCharacter(cbaoth, 'c baoth')).toBe(false);
+		expect(matchesCharacter(cbaoth, 'joruuscbaoth')).toBe(false);
+	});
+
+	it.each(["'", '’', '‘', 'ʼ', "'’", " ' ", "' ", " '", "' '", '', '   '])(
+		'treats the apostrophe-only or blank query "%s" as empty',
+		(query) => {
+			expect.soft(normalizeCharacterSearch(query)).toBe('');
+			expect.soft(matchesCharacter({ ...cbaoth, name: 'Leia' }, query)).toBe(true);
+		},
+	);
+
+	const named = (name: string) => ({ ...cbaoth, name });
+	const noted = (note: string) => ({ ...cbaoth, name: 'X', note });
+	const dashes = [
+		['hyphen-minus', '-'],
+		['hyphen', '‐'],
+		['non-breaking hyphen', '‑'],
+		['figure dash', '‒'],
+		['en dash', '–'],
+		['em dash', '—'],
+		['horizontal bar', '―'],
+		['minus sign', '−'],
+	];
+
+	it.each([
+		['Obi-Wan Kenobi', 'obi wan'],
+		['Obi-Wan Kenobi', 'obiwan kenobi'],
+		['Obi-Wan Kenobi', 'Obi–Wan'],
+		['Obi-Wan Kenobi', 'obi-wan'],
+		['Obi-Wan Kenobi', 'obi--wan'],
+		['Obi-Wan Kenobi', 'obi - wan'],
+		['Obi-Wan Kenobi', '-obi-'],
+		['Obi-Wan Kenobi', 'obi wan -'],
+		['Obi-Wan Kenobi', "obi-' wan"],
+		['R2-D2', 'r2d2'],
+		['R2-D2', 'r2 d2'],
+		['R2-D2', 'r2-'],
+		['C-3PO', 'c3po'],
+		['C-3PO', 'c 3po'],
+		['C-3PO', 'c-3-po'],
+		['Qui-Gon Jinn', 'qui gon'],
+		['Qui-Gon Jinn', 'quigon jinn'],
+		['Ki-Adi-Mundi', 'ki adi mundi'],
+		['Luke - Leia', 'luke leia'],
+	])('ignores dashes: %s matches %s, on name and note', (stored, query) => {
+		expect.soft(matchesCharacter(named(stored), query)).toBe(true);
+		expect.soft(matchesCharacter(noted(stored), query)).toBe(true);
+	});
+
+	it.each(dashes)('treats a %s like any other dash', (_, dash) => {
+		for (const query of ['obi wan', 'obiwan', 'obi-wan']) {
+			expect.soft(matchesCharacter(named(`Obi${dash}Wan`), query)).toBe(true);
+			expect.soft(matchesCharacter(noted(`Obi${dash}Wan`), query)).toBe(true);
+		}
+		expect.soft(matchesCharacter(named('Obi-Wan'), `obi${dash}wan`)).toBe(true);
+		expect.soft(normalizeCharacterSearch(dash)).toBe('');
+		expect.soft(matchesCharacter(named('Leia'), dash)).toBe(true);
+	});
+
+	it.each(['--', ' - ', '- -', '-–—', "-'", "'-", "' - '"])(
+		'treats the dash-only query "%s" as empty',
+		(query) => {
+			expect.soft(normalizeCharacterSearch(query)).toBe('');
+			expect.soft(matchesCharacter(named('Leia'), query)).toBe(true);
+		},
+	);
+
+	it.each([
+		['Obi-Wan Kenobi', 'wankenobi'],
+		['Obi-Wan Kenobi', 'obiwankenobi'],
+		['Obi-Wan Kenobi', 'ob iwan'],
+		['Qui-Gon Jinn', 'gonjinn'],
+		['Luke - Leia', 'lukeleia'],
+		['Luke Skywalker', 'lukeskywalker'],
+		['Luke Skywalker', 'sky walker'],
+		['R2-D2', 'r2 d 2'],
+	])('keeps real word breaks: %s does not match %s', (stored, query) => {
+		expect.soft(matchesCharacter(named(stored), query)).toBe(false);
+		expect.soft(matchesCharacter(noted(stored), query)).toBe(false);
+	});
+
+	it('keeps apostrophes in normalizeSearch', () => {
+		expect(normalizeSearch("C'baoth")).toBe("c'baoth");
 	});
 });
 

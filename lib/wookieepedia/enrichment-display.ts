@@ -182,14 +182,41 @@ export function normalizeSearch(s: string): string {
 	return out.toLowerCase().trim();
 }
 
-/** Case- and diacritic-insensitive match on name + note. Empty query matches all. */
+/** Delete straight and curly apostrophes, so "cbaoth" and "C’baoth" read as "C'baoth". */
+export function stripApostrophes(s: string): string {
+	return s.replace(/['‘’ʼ]/g, '');
+}
+
+/** Hyphen-minus, the U+2010–U+2015 hyphens and dashes, and the minus sign. */
+const DASHES = /[-‐-―−]/g;
+
+/** `normalizeSearch` minus apostrophes, each dash replaced, whitespace runs collapsed. */
+function characterForm(s: string, dash: '' | ' '): string {
+	return stripApostrophes(normalizeSearch(s)).replace(DASHES, dash).replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * `normalizeSearch` minus apostrophes, with dashes read as spaces; '' means there is no
+ * query (blank, or only apostrophes and dashes).
+ */
+export function normalizeCharacterSearch(s: string): string {
+	return characterForm(s, ' ');
+}
+
+/**
+ * Case-, diacritic-, apostrophe- and dash-insensitive match on name + note. Empty query
+ * matches all.
+ *
+ * Text matches on either form: dashes as spaces finds "obi wan", and dashes removed finds
+ * "r2d2". Real spaces stay in both, so "wankenobi" doesn't match "Obi-Wan Kenobi".
+ */
 export function matchesCharacter(item: CharacterItem, query: string): boolean {
-	const q = normalizeSearch(query);
-	if (!q) return true;
-	return (
-		normalizeSearch(item.name).includes(q) ||
-		(item.note !== null && normalizeSearch(item.note).includes(q))
-	);
+	const spaced = normalizeCharacterSearch(query);
+	if (!spaced) return true;
+	const joined = characterForm(query, '');
+	const matches = (text: string) =>
+		normalizeCharacterSearch(text).includes(spaced) || characterForm(text, '').includes(joined);
+	return matches(item.name) || (item.note !== null && matches(item.note));
 }
 
 /** The detail card's preview: first `limit` cast entries, and whether the sheet holds more. */

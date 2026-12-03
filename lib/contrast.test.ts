@@ -86,3 +86,77 @@ describe('admin destructive text token', () => {
 		expect(offenders).toEqual([]);
 	});
 });
+
+/** `rgba(255, 255, 255, a)` → alpha, or null when the value is not white-with-alpha. */
+function whiteAlpha(value: string | null): number | null {
+	const m = /^rgba\(\s*255\s*,\s*255\s*,\s*255\s*,\s*([\d.]+)\s*\)$/.exec(value ?? '');
+	return m?.[1] ? Number(m[1]) : null;
+}
+
+/** Like `token`, but returns null instead of throwing so a missing token is an assertion failure. */
+function maybeToken(name: string): string | null {
+	const root = /:root\s*\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
+	return new RegExp(`--${name}:\\s*([^;]+);`).exec(root)?.[1]?.trim() ?? null;
+}
+
+/** First className string passed to `cn(` after `data-slot="<slot>"` in a shadcn primitive. */
+function slotClassName(file: string, slot: string): string | null {
+	const src = readFileSync(join(ADMIN, file), 'utf-8');
+	const at = src.indexOf(`data-slot="${slot}"`);
+	if (at === -1) return null;
+	return /cn\(\s*"([^"]*)"/.exec(src.slice(at))?.[1] ?? null;
+}
+
+describe('admin unchecked control border (WCAG 1.4.11)', () => {
+	const background = token('background');
+	const card = token('card');
+	const inputAlpha = whiteAlpha(token('input'));
+	const borderAlpha = whiteAlpha(maybeToken('control-border'));
+
+	it('--control-border is white-with-alpha in :root', () => {
+		expect(
+			borderAlpha,
+			'expected --control-border: rgba(255, 255, 255, a) in :root',
+		).not.toBeNull();
+	});
+
+	it('composites to ≥ 3:1 over the dark bg-input/30 fill on background and card', () => {
+		expect(inputAlpha).not.toBeNull();
+		for (const [name, surface] of Object.entries({ background, card })) {
+			// dark:bg-input/30 → white at (input alpha × 0.3) under the border (background-clip: border-box).
+			const fill = blend('#ffffff', (inputAlpha ?? 0) * 0.3, surface);
+			const border = blend('#ffffff', borderAlpha ?? 0, fill);
+			expect(contrastRatio(border, surface), `border vs ${name}`).toBeGreaterThanOrEqual(3);
+			expect(contrastRatio(border, fill), `border vs fill on ${name}`).toBeGreaterThanOrEqual(3);
+		}
+	});
+
+	it('is declared identically under .dark and exposed as a Tailwind colour', () => {
+		const dark = /\.dark\s*\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
+		const darkValue = /--control-border:\s*([^;]+);/.exec(dark)?.[1]?.trim() ?? null;
+		expect(darkValue).not.toBeNull();
+		expect(darkValue).toBe(maybeToken('control-border'));
+		expect(css).toContain('--color-control-border: var(--control-border);');
+	});
+
+	it('leaves --input unchanged', () => {
+		expect(token('input')).toBe('rgba(255, 255, 255, 0.12)');
+	});
+
+	for (const [file, slot] of [
+		['components/ui/checkbox.tsx', 'checkbox'],
+		['components/ui/radio-group.tsx', 'radio-group-item'],
+	] as const) {
+		it(`${slot} outlines with border-control-border, not border-input`, () => {
+			const cls = slotClassName(file, slot);
+			expect(cls, `className for data-slot="${slot}" in ${file}`).not.toBeNull();
+			const classes = (cls ?? '').split(/\s+/);
+			expect(classes).toContain('border-control-border');
+			expect(classes).not.toContain('border-input');
+			// State classes stay as they were.
+			expect(classes).toContain('focus-visible:border-ring');
+			expect(classes).toContain('aria-invalid:border-destructive');
+			expect(classes).toContain('dark:bg-input/30');
+		});
+	}
+});
