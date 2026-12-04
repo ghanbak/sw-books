@@ -80,6 +80,8 @@ describe('shelf queue wiring', () => {
 	});
 
 	it('the provider passes the HTTP status the classifier needs', () => {
-		expect(hooks).toMatch(/return \{ rows: data, error, status \}/);
+		// The provider's rpc moved to add-owned-books.ts (#577).
+		expect(hooks).toMatch(/rpc:\s*addOwnedRpc\s*,/);
+		expect(source('lib/add-owned-books.ts')).toMatch(/return \{ rows: data, error, status \}/);
 	});
 });

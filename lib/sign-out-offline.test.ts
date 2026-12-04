@@ -126,6 +126,11 @@ beforeEach(() => {
 			requests.push(`refresh ${init?.body}`);
 			return net.refresh();
 		}
+		if (url.includes('/rest/v1/rpc/add_owned_books')) {
+			requests.push(`rpc ${new Headers(init?.headers).get('Authorization')} ${init?.body}`);
+			// Answers every call, so only the token decides whose shelf it hits.
+			return Response.json([]);
+		}
 		if (url.includes('/logout')) {
 			const scope = new URL(url).searchParams.get('scope');
 			requests.push(`logout ${scope} ${new Headers(init?.headers).get('Authorization')}`);
@@ -320,6 +325,114 @@ describe('answers that arrive after sign-out gave up', () => {
 	});
 });
 
+describe('an Add still waiting at sign-out (#577)', () => {
+	const online = () => ({
+		refresh: async () => Response.json(makeSession('luke')),
+		logout: async () => loggedOut(),
+	});
+	const rpcs = () => requests.filter((r) => r.startsWith('rpc'));
+
+	/** Luke's Add through the provider's own adder and rpc (`lib/hooks.tsx`). */
+	async function lukeTapsAdd() {
+		const { createOwnedAdder, createShelfWriteScope } = await import('./shelf');
+		const { addOwnedRpc } = await import('./add-owned-books');
+		let shelf = new Map();
+		const adder = createOwnedAdder({
+			current: () => shelf,
+			update: (fn) => {
+				shelf = fn(shelf);
+			},
+			rpc: addOwnedRpc,
+			writes: createShelfWriteScope()('luke'),
+			isCurrentUser: (id) => signedInUser() === id,
+		});
+		return watch(adder(['LUKES-BOOK'], 'luke'));
+	}
+
+	// Launch expiry, and how long after launch Luke taps Add.
+	const adds: [string, number, number, Reply][] = [
+		['refresh fails', -3600, 0, offline],
+		['refresh hangs', -3600, 0, hang],
+		['refresh fails, tapped mid-retry', -3600, 3_000, offline],
+		['token valid at launch, expired at the tap', 3600, 3_600_000, offline],
+		['token valid at launch, expired at the tap, refresh hangs', 3600, 3_600_000, hang],
+	];
+
+	it.each(adds)(
+		'%s: never sent with the next user’s token',
+		async (_n, expiresIn, tapAt, reply) => {
+			vi.spyOn(console, 'warn').mockImplementation(() => {});
+			net = { refresh: reply, logout: reply };
+			const app = await launch(expiresIn);
+			await vi.advanceTimersByTimeAsync(tapAt);
+			const add = await lukeTapsAdd();
+			await vi.advanceTimersByTimeAsync(10);
+			const out = watch(app.account.signOut());
+			await vi.advanceTimersByTimeAsync(LIMIT_MS);
+			expect(out.done).toBe(true);
+			net = online();
+			await leiaSignsIn(app);
+			await vi.advanceTimersByTimeAsync(60_000);
+
+			expect(rpcs().filter((r) => r.includes('access-leia'))).toEqual([]);
+			expectLeiaUntouched(app);
+			expect(add.done).toBe(true);
+			const { ADD_OFFLINE_CODE } = await import('./shelf');
+			expect(add.value).toMatchObject({ ok: false });
+			expect(add.value?.ok === false && add.value.error.code).not.toBe(ADD_OFFLINE_CODE);
+		},
+	);
+
+	it('an Add with a live session is sent with that session’s token', async () => {
+		const app = await launch(3600);
+		await vi.advanceTimersByTimeAsync(0);
+		const add = await lukeTapsAdd();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(add.value).toEqual({ ok: true, data: { rows: [] } });
+		expect(rpcs()).toEqual(['rpc Bearer access-luke {"book_ids":["LUKES-BOOK"]}']);
+		expect(app.events).not.toContain('SIGNED_OUT');
+	});
+
+	it('sends the token it checked, even when supabase-js reads a newer one', async () => {
+		const app = await launch(3600);
+		await vi.advanceTimersByTimeAsync(0);
+		const auth = app.supabase.auth;
+		const read = auth.getSession.bind(auth);
+		const getSession = vi.spyOn(auth, 'getSession');
+		// The app's own read sees Luke; supabase-js's read for the request comes after the switch.
+		getSession.mockImplementationOnce(read);
+		getSession.mockResolvedValue({ data: { session: makeSession('leia') as never }, error: null });
+		const add = await lukeTapsAdd();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(add.value?.ok).toBe(true);
+		expect(getSession).toHaveBeenCalledTimes(2);
+		expect(rpcs()).toEqual(['rpc Bearer access-luke {"book_ids":["LUKES-BOOK"]}']);
+	});
+
+	it.each(adds)(
+		'%s: a queued Add for Luke never flushes with Leia’s token',
+		async (_n, expiresIn, tapAt, reply) => {
+			net = { refresh: reply, logout: reply };
+			const app = await launch(expiresIn);
+			const { shelfQueue } = await import('./shelf-queue');
+			await shelfQueue.enqueue('luke', ['LUKES-BOOK']);
+			await vi.advanceTimersByTimeAsync(tapAt);
+			const flushed = watch(shelfQueue.flush('luke'));
+			await vi.advanceTimersByTimeAsync(10);
+			const out = watch(app.account.signOut());
+			await vi.advanceTimersByTimeAsync(LIMIT_MS);
+			expect(out.done).toBe(true);
+			net = online();
+			await leiaSignsIn(app);
+			await vi.advanceTimersByTimeAsync(60_000);
+
+			expect(rpcs().filter((r) => r.includes('access-leia'))).toEqual([]);
+			expectLeiaUntouched(app);
+			expect(flushed.value?.sent).toBe(0);
+		},
+	);
+});
+
 describe('wiring', () => {
 	const read = (file: string) => readFileSync(resolve(__dirname, file), 'utf8');
 
@@ -332,5 +445,15 @@ describe('wiring', () => {
 		expect(all).toHaveLength(2);
 		expect(bounded).toHaveLength(2);
 		expect(account).toMatch(/withDeadline\(\s*run\(\s*\),\s*SIGN_OUT_DEADLINE_MS\s*,?\s*\)/);
+	});
+
+	it('every add_owned_books call goes through addOwnedBooksAs (#577)', () => {
+		expect(read('hooks.tsx')).toMatch(/rpc:\s*addOwnedRpc\s*,/);
+		expect(read('shelf-queue.ts')).toMatch(/await addOwnedBooksAs\(\s*userId,\s*bookIds\s*\)/);
+		expect(read('shelf-queue.ts')).toMatch(/await deps\.addOwnedBooks\(\s*ids,\s*userId\s*\)/);
+		expect(read('shelf.ts')).toMatch(/await deps\.rpc\(\s*ids,\s*userId\s*\)/);
+		for (const file of ['hooks.tsx', 'shelf-queue.ts', 'shelf.ts']) {
+			expect(read(file)).not.toMatch(/\.rpc\(\s*'add_owned_books'/);
+		}
 	});
 });
