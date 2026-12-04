@@ -9,6 +9,7 @@ import {
 	useState,
 } from 'react';
 import { Alert } from 'react-native';
+import { addOwnedRpc } from './add-owned-books';
 import { useAuth } from './auth';
 import { errorCopy } from './error-copy';
 import { fetchAllCatalogBooks } from './fetch-all-pages';
@@ -262,11 +263,7 @@ export function UserBooksProvider({ children }: { children: ReactNode }) {
 					userBooksRef.current = fn(userBooksRef.current);
 					setUserBooks((prev) => fn(prev));
 				},
-				rpc: async (ids) => {
-					const { data, error, status } = await supabase.rpc('add_owned_books', { book_ids: ids });
-					if (error) console.warn('[user_books] addOwned failed, reverting:', error.message);
-					return { rows: data, error, status };
-				},
+				rpc: addOwnedRpc,
 				writes,
 				isCurrentUser: (id) => userIdRef.current === id,
 			}),
