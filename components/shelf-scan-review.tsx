@@ -7,6 +7,7 @@ import {
 	KeyboardAvoidingView,
 	Platform,
 	Pressable,
+	ScrollView,
 	StyleSheet,
 	TextInput,
 	View,
@@ -225,49 +226,58 @@ export function ShelfScanReview({
 			entering={FadeIn.duration(200)}
 			exiting={FadeOut.duration(200)}
 		>
+			{/* At the largest text sizes the header and footer outgrow the screen. Each is capped and
+			    scrolls inside its cap, so the list keeps some height and both buttons stay reachable. */}
 			<View
-				style={[styles.header, { paddingTop: insets.top + 16 }]}
+				style={[styles.headerBar, { paddingTop: insets.top }]}
 				importantForAccessibility={behindSheet}
 			>
-				<View style={styles.headerText}>
-					<Text style={styles.title} accessibilityRole="header">
-						Your shelf, recognized
-					</Text>
-					<Text style={styles.subtitle}>
-						{effectiveSelected.length} of {selectableCount} selected — uncheck anything that's wrong
-					</Text>
-				</View>
-				<View style={styles.viewToggle}>
-					<View style={styles.viewTogglePill} />
-					<Pressable
-						style={[styles.viewToggleButton, view === 'list' && styles.viewToggleActive]}
-						onPress={() => setView('list')}
-						hitSlop={LIST_TOGGLE_HIT_SLOP}
-						accessibilityRole="button"
-						accessibilityLabel="List view"
-						accessibilityState={{ selected: view === 'list' }}
-					>
-						<SymbolView
-							name="list.bullet"
-							size={16}
-							tintColor={view === 'list' ? tokens.text.inverse : tokens.text.secondary}
-						/>
-					</Pressable>
-					<Pressable
-						style={[styles.viewToggleButton, view === 'grid' && styles.viewToggleActive]}
-						onPress={() => setView('grid')}
-						hitSlop={GRID_TOGGLE_HIT_SLOP}
-						accessibilityRole="button"
-						accessibilityLabel="Grid view"
-						accessibilityState={{ selected: view === 'grid' }}
-					>
-						<SymbolView
-							name="square.grid.2x2"
-							size={16}
-							tintColor={view === 'grid' ? tokens.text.inverse : tokens.text.secondary}
-						/>
-					</Pressable>
-				</View>
+				<ScrollView
+					contentContainerStyle={styles.header}
+					alwaysBounceVertical={false}
+					scrollsToTop={false}
+				>
+					<View style={styles.headerText}>
+						<Text style={styles.title} accessibilityRole="header">
+							Your shelf, recognized
+						</Text>
+						<Text style={styles.subtitle}>
+							{effectiveSelected.length} of {selectableCount} selected — uncheck anything that's
+							wrong
+						</Text>
+					</View>
+					<View style={styles.viewToggle}>
+						<View style={styles.viewTogglePill} />
+						<Pressable
+							style={[styles.viewToggleButton, view === 'list' && styles.viewToggleActive]}
+							onPress={() => setView('list')}
+							hitSlop={LIST_TOGGLE_HIT_SLOP}
+							accessibilityRole="button"
+							accessibilityLabel="List view"
+							accessibilityState={{ selected: view === 'list' }}
+						>
+							<SymbolView
+								name="list.bullet"
+								size={16}
+								tintColor={view === 'list' ? tokens.text.inverse : tokens.text.secondary}
+							/>
+						</Pressable>
+						<Pressable
+							style={[styles.viewToggleButton, view === 'grid' && styles.viewToggleActive]}
+							onPress={() => setView('grid')}
+							hitSlop={GRID_TOGGLE_HIT_SLOP}
+							accessibilityRole="button"
+							accessibilityLabel="Grid view"
+							accessibilityState={{ selected: view === 'grid' }}
+						>
+							<SymbolView
+								name="square.grid.2x2"
+								size={16}
+								tintColor={view === 'grid' ? tokens.text.inverse : tokens.text.secondary}
+							/>
+						</Pressable>
+					</View>
+				</ScrollView>
 			</View>
 
 			<View
@@ -321,46 +331,48 @@ export function ShelfScanReview({
 				)}
 			</View>
 
-			<View
-				style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}
-				importantForAccessibility={behindSheet}
-			>
-				{addError && <Text style={styles.errorText}>{addError}</Text>}
-				<Pressable
-					style={[
-						styles.addButton,
-						(adding || effectiveSelected.length === 0) && styles.addDisabled,
-					]}
-					onPress={onAdd}
-					disabled={adding || effectiveSelected.length === 0}
-					accessibilityRole="button"
-					accessibilityLabel={addToOwnedLabel(effectiveSelected.length)}
-					accessibilityState={{
-						disabled: adding || effectiveSelected.length === 0,
-						busy: adding,
-					}}
+			<View style={styles.footerBar} importantForAccessibility={behindSheet}>
+				<ScrollView
+					contentContainerStyle={[styles.footer, { paddingBottom: insets.bottom + 16 }]}
+					alwaysBounceVertical={false}
+					scrollsToTop={false}
 				>
-					{adding ? (
-						<ActivityIndicator color={tokens.text.inverse} />
-					) : (
-						<Text style={styles.addButtonText}>
+					{addError && <Text style={styles.errorText}>{addError}</Text>}
+					<Pressable
+						style={[
+							styles.addButton,
+							(adding || effectiveSelected.length === 0) && styles.addDisabled,
+						]}
+						onPress={onAdd}
+						disabled={adding || effectiveSelected.length === 0}
+						accessibilityRole="button"
+						accessibilityLabel={addToOwnedLabel(effectiveSelected.length)}
+						accessibilityState={{
+							disabled: adding || effectiveSelected.length === 0,
+							busy: adding,
+						}}
+					>
+						<Text style={[styles.addButtonText, adding && styles.addLabelHidden]}>
 							{effectiveSelected.length === 0
 								? 'Nothing selected'
 								: `Add ${effectiveSelected.length} to Owned`}
 						</Text>
-					)}
-				</Pressable>
-				<Pressable
-					style={styles.startOver}
-					onPress={onReset}
-					disabled={adding}
-					hitSlop={START_OVER_HIT_SLOP}
-					accessibilityRole="button"
-					accessibilityHint="Discards these matches and your photos"
-					accessibilityState={{ disabled: adding }}
-				>
-					<Text style={styles.startOverText}>Discard & start over</Text>
-				</Pressable>
+						{adding ? (
+							<ActivityIndicator color={tokens.text.inverse} style={StyleSheet.absoluteFill} />
+						) : null}
+					</Pressable>
+					<Pressable
+						style={styles.startOver}
+						onPress={onReset}
+						disabled={adding}
+						hitSlop={START_OVER_HIT_SLOP}
+						accessibilityRole="button"
+						accessibilityHint="Discards these matches and your photos"
+						accessibilityState={{ disabled: adding }}
+					>
+						<Text style={styles.startOverText}>Discard & start over</Text>
+					</Pressable>
+				</ScrollView>
 			</View>
 
 			{swapTarget && (
@@ -610,11 +622,13 @@ const styles = StyleSheet.create({
 		...StyleSheet.absoluteFill,
 		backgroundColor: tokens.surface.overlay,
 	},
+	headerBar: { maxHeight: '35%' },
 	header: {
 		flexDirection: 'row',
 		alignItems: 'center',
 		gap: 12,
 		paddingHorizontal: 20,
+		paddingTop: 16,
 		paddingBottom: 12,
 	},
 	headerText: { flex: 1, gap: 2 },
@@ -764,12 +778,15 @@ const styles = StyleSheet.create({
 		fontSize: 10,
 	},
 	// Footer
+	footerBar: {
+		maxHeight: '45%',
+		borderTopWidth: StyleSheet.hairlineWidth,
+		borderTopColor: tokens.border.subtle,
+	},
 	footer: {
 		paddingHorizontal: 20,
 		paddingTop: 10,
 		gap: 10,
-		borderTopWidth: StyleSheet.hairlineWidth,
-		borderTopColor: tokens.border.subtle,
 	},
 	errorText: {
 		color: tokens.status.error,
@@ -777,7 +794,8 @@ const styles = StyleSheet.create({
 		textAlign: 'center',
 	},
 	addButton: {
-		height: 50,
+		minHeight: 50,
+		paddingVertical: 12,
 		borderRadius: 10,
 		backgroundColor: tokens.accent.primary,
 		alignItems: 'center',
@@ -788,7 +806,11 @@ const styles = StyleSheet.create({
 		color: tokens.text.inverse,
 		fontSize: 16,
 		fontWeight: '600',
+		flexShrink: 1,
+		textAlign: 'center',
 	},
+	// Hidden, not unmounted, so the button keeps its height under the spinner.
+	addLabelHidden: { opacity: 0 },
 	startOver: { alignItems: 'center', paddingVertical: 6 },
 	startOverText: {
 		color: tokens.text.tertiary,

@@ -1,5 +1,5 @@
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
-import type { Session, User } from '@supabase/supabase-js';
+import { type Session, type User, isAuthRetryableFetchError } from '@supabase/supabase-js';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
 import { type ReactNode, createContext, useContext, useEffect, useState } from 'react';
@@ -10,37 +10,56 @@ import {
 	readPendingAppleName,
 	savePendingAppleName,
 } from './pending-apple-name';
+import {
+	GET_SESSION_DEADLINE_MS,
+	TIMED_OUT,
+	createSessionGate,
+	isRestoredSession,
+	readStoredSession,
+	restoreStoredSession,
+	withDeadline,
+} from './session-restore';
 import { supabase } from './supabase';
 
 type AuthContextValue = {
 	session: Session | null;
 	user: User | null;
 	loading: boolean;
+	/** Signed in from storage; the server hasn't confirmed the session yet (e.g. offline launch). */
+	restored: boolean;
 };
 
 const AuthContext = createContext<AuthContextValue>({
 	session: null,
 	user: null,
 	loading: true,
+	restored: false,
 });
 
 /**
  * Read the stored session at launch. Never rejects: a failed storage read
  * (full disk, corrupt AsyncStorage DB) resolves to `null` so the auth gate
  * clears its spinner and falls through to login instead of hanging.
+ *
+ * Settles within about 5s. When the token can't be refreshed (offline, or auth-js is still
+ * retrying), resolves the stored session as restored; auth events then confirm or end it.
  */
 export async function resolveInitialSession(
-	getSession: () => Promise<{ data: { session: Session | null } }>,
+	getSession: () => Promise<{ data: { session: Session | null }; error?: unknown }>,
+	readStored: () => Promise<Session | null> = () => readStoredSession(),
 ): Promise<Session | null> {
-	let result: Awaited<ReturnType<typeof getSession>>;
+	let result: Awaited<ReturnType<typeof getSession>> | typeof TIMED_OUT;
 	try {
-		result = await getSession();
+		result = await withDeadline(getSession(), GET_SESSION_DEADLINE_MS);
 	} catch (err) {
 		console.warn('[auth] getSession failed:', err);
 		return null;
 	}
+	if (result === TIMED_OUT) return restoreStoredSession(readStored);
 	const { session } = result.data;
+	// Only for a session the client vouches for, never a restored one.
 	if (session) flushPendingAppleName().catch(() => {});
+	if (!session && isAuthRetryableFetchError(result.error)) return restoreStoredSession(readStored);
 	return session;
 }
 
@@ -54,22 +73,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
 		});
 
+		const gate = createSessionGate(setSession);
+
 		resolveInitialSession(() => supabase.auth.getSession()).then((initialSession) => {
-			setSession(initialSession);
+			gate.onInitial(initialSession);
 			setLoading(false);
 		});
 
 		const {
 			data: { subscription },
-		} = supabase.auth.onAuthStateChange((_event, newSession) => {
-			setSession(newSession);
+		} = supabase.auth.onAuthStateChange((event, newSession) => {
+			gate.onEvent(event, newSession);
 		});
 
-		return () => subscription.unsubscribe();
+		return () => {
+			gate.stop();
+			subscription.unsubscribe();
+		};
 	}, []);
 
 	return (
-		<AuthContext.Provider value={{ session, user: session?.user ?? null, loading }}>
+		<AuthContext.Provider
+			value={{
+				session,
+				user: session?.user ?? null,
+				loading,
+				restored: isRestoredSession(session),
+			}}
+		>
 			{children}
 		</AuthContext.Provider>
 	);
