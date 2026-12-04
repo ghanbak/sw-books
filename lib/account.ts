@@ -13,8 +13,10 @@ import {
 	isAppleUser as hasAppleIdentity,
 } from '../supabase/functions/_shared/account-deletion';
 import { requestAppleCredential } from './auth';
+import { areAuthRequestsClosed, closeAuthRequests, reopenAuthRequests } from './auth-fetch';
 import { endGoogleSession } from './google-session';
 import { clearPendingAppleName } from './pending-apple-name';
+import { TIMED_OUT, withDeadline } from './session-restore';
 import { shelfQueue } from './shelf-queue';
 import { supabase } from './supabase';
 
@@ -111,14 +113,56 @@ export async function isAccountGone(): Promise<boolean> {
 	return isAuthApiError(error) && error.code === 'user_not_found';
 }
 
+/** How long sign-out waits for the server before it clears only this device. */
+export const SIGN_OUT_DEADLINE_MS = 4_000;
+const LOCK_POLL_MS = 50;
+
+// Private auth-js 2.103 members; re-check them on every auth-js upgrade.
+type AuthInternals = { lockAcquired?: boolean; _removeSession?: () => Promise<void> };
+
+const authInternals = () => supabase.auth as unknown as AuthInternals;
+
+/** Runs an auth-js sign-out, or returns an error after `SIGN_OUT_DEADLINE_MS`. */
+async function boundedSignOut(
+	call: () => Promise<{ error: Error | null }>,
+): Promise<{ error: Error | null }> {
+	const timedOut = { error: new Error('Sign-out timed out.') };
+	if (areAuthRequestsClosed()) return timedOut;
+	let gaveUp = false;
+	const run = async () => {
+		// A sign-out queued behind a stuck refresh would run later, on the next user's session.
+		while (authInternals().lockAcquired) {
+			await new Promise((done) => setTimeout(done, LOCK_POLL_MS));
+			if (gaveUp) return timedOut;
+		}
+		return call();
+	};
+	const result = await withDeadline(run(), SIGN_OUT_DEADLINE_MS);
+	if (result !== TIMED_OUT) return result;
+	gaveUp = true;
+	closeAuthRequests();
+	return timedOut;
+}
+
 /**
  * Deliberate sign-out. Revokes the session globally (default scope) when online; on any
- * error, returned or thrown (e.g. `AuthRetryableFetchError` offline), falls back to
- * `signOutLocally`. Returns an error only when that local clear also fails.
+ * error, returned or thrown (e.g. `AuthRetryableFetchError` offline), or no answer within
+ * `SIGN_OUT_DEADLINE_MS`, falls back to `signOutLocally`.
+ * Returns an error only when that local clear also fails.
  */
-export async function signOut(): Promise<{ error: Error | null }> {
+export function signOut(): Promise<{ error: Error | null }> {
+	// One at a time: a second tap must not still be clearing when the next user signs in.
+	signingOut ??= runSignOut().finally(() => {
+		signingOut = undefined;
+	});
+	return signingOut;
+}
+
+let signingOut: Promise<{ error: Error | null }> | undefined;
+
+async function runSignOut(): Promise<{ error: Error | null }> {
 	try {
-		const { error } = await supabase.auth.signOut();
+		const { error } = await boundedSignOut(() => supabase.auth.signOut());
 		if (!error) {
 			await shelfQueue.clearAll();
 			await endGoogleSession();
@@ -145,24 +189,29 @@ export async function signOutAfterAccountDeletion(): Promise<void> {
 	await signOutLocally();
 }
 
-type SessionRemover = { _removeSession?: () => Promise<void> };
-
 /**
  * Clear the local session only (the user's server session is gone, or the server is
  * unreachable). Throws when the stored session could not be cleared.
  */
 export async function signOutLocally(): Promise<void> {
 	deletionAccessToken = undefined;
-	// Best-effort and bounded; after a revoke there is no Google session left, so it no-ops.
-	await endGoogleSession();
-	// First: signOut can return early without clearing anything if the session read fails.
-	await shelfQueue.clearAll();
-	const { error } = await supabase.auth.signOut({ scope: 'local' });
-	if (!error) return;
-	// auth-js (2.103) still POSTs /logout for scope 'local' and returns a network error
-	// before removing the stored session. Its private `_removeSession` clears storage and
-	// emits SIGNED_OUT with no network call; re-check it on every auth-js upgrade.
-	const auth = supabase.auth as unknown as SessionRemover;
-	if (typeof auth._removeSession !== 'function') throw error;
-	await auth._removeSession.call(supabase.auth);
+	let cleared = false;
+	try {
+		// Best-effort and bounded; after a revoke there is no Google session left, so it no-ops.
+		await endGoogleSession();
+		// First: signOut can return early without clearing anything if the session read fails.
+		await shelfQueue.clearAll();
+		const { error } = await boundedSignOut(() => supabase.auth.signOut({ scope: 'local' }));
+		if (!error) return;
+		// auth-js (2.103) still POSTs /logout for scope 'local' and returns a network error
+		// before removing the stored session. Its private `_removeSession` clears storage and
+		// emits SIGNED_OUT with no network call and no lock.
+		const auth = authInternals();
+		if (typeof auth._removeSession !== 'function') throw error;
+		closeAuthRequests();
+		await auth._removeSession();
+		cleared = true;
+	} finally {
+		reopenAuthRequests(cleared);
+	}
 }
