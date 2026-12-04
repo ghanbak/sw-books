@@ -1,7 +1,11 @@
+import { useIsFocused } from 'expo-router';
+import { useEffect, useRef } from 'react';
 import { Pressable, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { Text } from '@/components/ui/text';
 import { tokens } from '@/constants/tokens';
+import { announce } from '@/hooks/useAccessibility';
+import { ERROR_ANNOUNCE_DELAY_MS, errorAnnouncement } from '@/lib/error-announcement';
 
 type ErrorStateProps = {
 	title?: string;
@@ -22,6 +26,8 @@ type ErrorStateProps = {
  *
  * Title defaults are screen-agnostic; pass a more specific title where it helps
  * (e.g., "Couldn't load catalog", "Book unavailable").
+ *
+ * Speaks the title and message to the screen reader while its screen is focused.
  */
 export function ErrorState({
 	title = 'Something went wrong',
@@ -32,9 +38,26 @@ export function ErrorState({
 	style,
 }: ErrorStateProps) {
 	const inline = variant === 'inline';
+	const announcement = errorAnnouncement(title, message);
+	// Native tabs mount every tab, even unvisited: a hidden one must not speak over this one.
+	const focused = useIsFocused();
+	const spoken = useRef<string | null>(null);
+
+	// Once per copy per mount: returning to the screen doesn't repeat it, a failed Retry (remount) does.
+	useEffect(() => {
+		if (!focused || spoken.current === announcement) return;
+		const timer = setTimeout(() => {
+			spoken.current = announcement;
+			announce(announcement);
+		}, ERROR_ANNOUNCE_DELAY_MS);
+		return () => clearTimeout(timer);
+	}, [announcement, focused]);
+
 	return (
 		<View style={[inline ? styles.inline : styles.container, style]}>
-			<Text style={[styles.title, inline && styles.titleInline]}>{title}</Text>
+			<Text accessibilityRole="header" style={[styles.title, inline && styles.titleInline]}>
+				{title}
+			</Text>
 			{message ? <Text style={styles.message}>{message}</Text> : null}
 			{onRetry ? (
 				<Pressable
