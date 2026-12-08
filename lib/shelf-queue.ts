@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { addOwnedBooksAs } from '@/lib/add-owned-books';
 import { type ShelfWriteFailure, classifyShelfWriteError } from '@/lib/shelf';
 import { supabase } from '@/lib/supabase';
 
@@ -52,8 +53,10 @@ type ShelfQueueDeps = {
 		typeof AsyncStorage,
 		'getItem' | 'setItem' | 'removeItem' | 'getAllKeys' | 'multiRemove'
 	>;
+	/** The RPC, sent with `userId`'s own token (`addOwnedBooksAs`). */
 	addOwnedBooks: (
 		bookIds: string[],
+		userId: string,
 	) => Promise<{ error: { code?: string; message?: string } | null; status?: number }>;
 	/** The live session's user. Resolve null when signed out; throw when it can't be read. */
 	sessionUserId: () => Promise<string | null>;
@@ -164,7 +167,7 @@ export function createShelfQueue(deps: ShelfQueueDeps): ShelfQueue {
 			return 'connectivity';
 		}
 		try {
-			const { error, status } = await deps.addOwnedBooks(ids);
+			const { error, status } = await deps.addOwnedBooks(ids, userId);
 			return error ? classifyShelfWriteError(error, status) : null;
 		} catch (cause) {
 			return classifyShelfWriteError(cause as { message?: string });
@@ -341,8 +344,8 @@ export function createShelfQueueRunner({
 /** The app's one queue: the scan hook and the sync component must share its mutex and lock. */
 export const shelfQueue = createShelfQueue({
 	storage: AsyncStorage,
-	addOwnedBooks: async (bookIds) => {
-		const { error, status } = await supabase.rpc('add_owned_books', { book_ids: bookIds });
+	addOwnedBooks: async (bookIds, userId) => {
+		const { error, status } = await addOwnedBooksAs(userId, bookIds);
 		return { error, status };
 	},
 	sessionUserId: async () => {

@@ -68,18 +68,20 @@ describe('shelf queue wiring', () => {
 		expect(source('app/profile.tsx')).toMatch(/const \{ error \} = await signOut\(\);/);
 		const account = source('lib/account.ts');
 		expect(account).toMatch(
-			/await supabase\.auth\.signOut\(\);\s*if \(!error\) \{\s*await shelfQueue\.clearAll\(\);/,
+			/await boundedSignOut\(\s*\(\)\s*=>\s*supabase\.auth\.signOut\(\s*\)\s*,?\s*\);\s*if \(!error\) \{\s*await shelfQueue\.clearAll\(\);/,
 		);
 		expect(account).toMatch(/try \{\s*await signOutLocally\(\);/);
 	});
 
 	it('account deletion clears before signing out, which can return early', () => {
 		expect(source('lib/account.ts')).toMatch(
-			/await shelfQueue\.clearAll\(\);\s*(?:const \{ error \} = )?await supabase\.auth\.signOut\(\{ scope: 'local' \}\);/,
+			/await shelfQueue\.clearAll\(\);\s*(?:const \{ error \} = )?await boundedSignOut\(\s*\(\)\s*=>\s*supabase\.auth\.signOut\(\{ scope: 'local' \}\)\s*,?\s*\);/,
 		);
 	});
 
 	it('the provider passes the HTTP status the classifier needs', () => {
-		expect(hooks).toMatch(/return \{ rows: data, error, status \}/);
+		// The provider's rpc moved to add-owned-books.ts (#577).
+		expect(hooks).toMatch(/rpc:\s*addOwnedRpc\s*,/);
+		expect(source('lib/add-owned-books.ts')).toMatch(/return \{ rows: data, error, status \}/);
 	});
 });
