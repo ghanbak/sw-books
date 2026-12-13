@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
 	removeItem: vi.fn(),
 	signInWithIdToken: vi.fn(),
 	getUser: vi.fn(),
+	getSession: vi.fn(),
 	updateUser: vi.fn(),
 	signInAsync: vi.fn(),
 }));
@@ -32,6 +33,7 @@ vi.mock('./supabase', () => ({
 		auth: {
 			signInWithIdToken: mocks.signInWithIdToken,
 			getUser: mocks.getUser,
+			getSession: mocks.getSession,
 			updateUser: mocks.updateUser,
 		},
 	},
@@ -43,7 +45,11 @@ const appleUser = (sub: string, fullName?: string) => ({
 	user_metadata: fullName ? { full_name: fullName } : {},
 	identities: [{ provider: 'apple', id: `${sub}-row`, identity_data: { sub } }],
 });
-const signedInAs = (user: unknown) => mocks.getUser.mockResolvedValue({ data: { user } });
+const signedInAs = (user: object) => {
+	const signedIn = { id: 'user-id', ...user };
+	mocks.getUser.mockResolvedValue({ data: { user: signedIn } });
+	mocks.getSession.mockResolvedValue({ data: { session: { user: signedIn } } });
+};
 const LUKE_PENDING = JSON.stringify({ appleUserId: 'apple-luke', name: 'Luke Skywalker' });
 
 beforeEach(() => {
