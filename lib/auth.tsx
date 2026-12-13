@@ -187,6 +187,11 @@ async function flushPendingAppleName() {
 		return;
 	}
 
+	// `getUser` can answer late: auth-js holds it until a stuck refresh ends, and by then someone
+	// else may be signed in. `updateUser` saves to whoever is signed in now (#627).
+	const { data: current } = await supabase.auth.getSession();
+	if (current.session?.user.id !== user.id) return;
+
 	const { error } = await supabase.auth.updateUser({
 		data: { full_name: pending.name },
 	});
