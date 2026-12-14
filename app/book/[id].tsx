@@ -1,7 +1,7 @@
 import { Link, Stack, useIsPreview, useLocalSearchParams, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BookDetailSkeleton } from '@/components/book-detail-skeleton';
@@ -19,6 +19,7 @@ import { buildAmazonSearchUrl } from '@/lib/amazon';
 import { detailRowLabel } from '@/lib/book-a11y';
 import { enrichmentSlot } from '@/lib/book-enrichment-slot';
 import { getCoverColor } from '@/lib/cover';
+import { bookHeaderBlur } from '@/lib/header-blur';
 import { RIG_HEIGHT, RIG_LIFT } from '@/lib/holo3d/pager';
 import { useHoloStatus } from '@/lib/holo3d/status';
 import type { Book } from '@/lib/hooks';
@@ -123,8 +124,10 @@ export default function BookDetailScreen() {
 	const showsEnrichmentTimeline = parseTimeline(enrichment?.timeline_notes).length > 0;
 	const slot = enrichmentSlot(status, enrichment);
 
+	// A fragment, not a wrapper View: below iOS 26 the bar only leaves its transparent at-rest look
+	// if UIKit finds the page's ScrollView, and it didn't find it inside a full-screen View.
 	return (
-		<View style={styles.container}>
+		<>
 			{isPreview ? null : (
 				<Stack.Screen
 					options={{
@@ -135,10 +138,10 @@ export default function BookDetailScreen() {
 						// The root stack gives every screen an opaque large-title background, and
 						// react-native-screens applies it to the bar's *scroll-edge* appearance — so at
 						// rest (scrolled to top) it painted a solid band that cut off the cover's glow.
-						// Transparent here, and no material blur: iOS 26+ draws its own soft scroll-edge
-						// effect once content scrolls under the bar.
+						// Transparent here, which also drops the blur at rest. Once content scrolls under
+						// the bar, iOS 26+ draws its own soft scroll-edge effect; older iOS gets a material.
 						headerLargeStyle: { backgroundColor: 'transparent' },
-						headerBlurEffect: 'none',
+						headerBlurEffect: bookHeaderBlur(Platform),
 						headerShadowVisible: false,
 						title: '',
 						headerBackTitle: 'Back',
@@ -272,7 +275,7 @@ export default function BookDetailScreen() {
 			</ScrollView>
 
 			{isPreview ? null : <BookDetailToolbar bookId={book.id} />}
-		</View>
+		</>
 	);
 }
 
