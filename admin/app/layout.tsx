@@ -4,8 +4,8 @@ import type { ReactNode } from 'react';
 import './globals.css';
 
 export const metadata: Metadata = {
-	title: 'Ossus Archives — Admin',
-	description: 'Local catalog management for the Ossus Archives book tracker.',
+	title: 'Ossus Archives',
+	description: 'Track your Star Wars book collection across Canon and Legends.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

@@ -2,16 +2,7 @@ import { Stack } from 'expo-router';
 import { Platform } from 'react-native';
 
 import { useFontPref } from '@/lib/font-prefs';
-
-function getIOSVersion(): number {
-	if (Platform.OS !== 'ios') return 0;
-
-	return Number.parseInt(Platform.Version as string, 10);
-}
-
-function isIOS26OrLater(): boolean {
-	return getIOSVersion() >= 26;
-}
+import { scrolledHeaderBlur } from '@/lib/header-blur';
 
 export default function ArchivesLayout() {
 	const { fontFamily } = useFontPref();
@@ -23,7 +14,7 @@ export default function ArchivesLayout() {
 				headerTitleStyle: { fontFamily },
 				headerLargeTitleStyle: { fontFamily },
 				headerTransparent: Platform.OS === 'ios',
-				headerBlurEffect: isIOS26OrLater() ? undefined : 'regular',
+				headerBlurEffect: scrolledHeaderBlur(Platform),
 			}}
 		>
 			<Stack.Screen name="index" options={{ title: 'Archives' }} />

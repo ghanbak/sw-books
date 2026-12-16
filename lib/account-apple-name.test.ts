@@ -59,12 +59,13 @@ function signInAs(sub: string, givenName?: string) {
 		identityToken: 'apple-token',
 		fullName: givenName ? { givenName, familyName: 'A' } : null,
 	});
-	mocks.auth.getUser.mockResolvedValue({
-		data: {
-			user: { user_metadata: {}, identities: [{ provider: 'apple', identity_data: { sub } }] },
-		},
-		error: null,
-	});
+	const user = {
+		id: `user-${sub}`,
+		user_metadata: {},
+		identities: [{ provider: 'apple', identity_data: { sub } }],
+	};
+	mocks.auth.getUser.mockResolvedValue({ data: { user }, error: null });
+	mocks.auth.getSession.mockResolvedValue({ data: { session: { access_token: 'old', user } } });
 	return signInWithApple();
 }
 

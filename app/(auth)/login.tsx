@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/ui/text';
@@ -37,56 +37,67 @@ export default function LoginScreen() {
 	}
 
 	return (
-		<View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-			<View style={styles.heroSection}>
-				<View style={styles.logoCircle}>
-					<Image
-						source={require('@/assets/images/icon.png')}
-						style={{ width: 96, height: 96, borderRadius: 16 }}
-					/>
+		<>
+			<ScrollView
+				style={styles.container}
+				contentContainerStyle={[
+					styles.content,
+					{ paddingTop: insets.top, paddingBottom: insets.bottom },
+				]}
+				alwaysBounceVertical={false}
+			>
+				<View style={styles.heroSection}>
+					<View style={styles.logoCircle}>
+						<Image
+							source={require('@/assets/images/icon.png')}
+							style={{ width: 96, height: 96, borderRadius: 16 }}
+						/>
+					</View>
+					<Text style={styles.title}>Ossus Archives</Text>
+					<Text style={styles.subtitle}>
+						Discover and track your favorite novels from a galaxy far, far away.
+					</Text>
 				</View>
-				<Text style={styles.title}>Ossus Archives</Text>
-				<Text style={styles.subtitle}>
-					Discover and track your favorite novels from a galaxy far, far away.
+
+				<View style={styles.buttonStack}>
+					{Platform.OS === 'ios' && (
+						<Pressable
+							style={[styles.button, styles.appleButton]}
+							onPress={handleApple}
+							accessibilityRole="button"
+						>
+							<SymbolView name="apple.logo" size={18} tintColor="#000" />
+							<Text style={styles.appleButtonText}>Continue with Apple</Text>
+						</Pressable>
+					)}
+
+					<Pressable
+						style={[styles.button, styles.googleButton]}
+						onPress={handleGoogle}
+						accessibilityRole="button"
+					>
+						<GoogleGlyph />
+						<Text style={styles.googleButtonText}>Continue with Google</Text>
+					</Pressable>
+
+					{__DEV__ && (
+						<Pressable
+							style={[styles.button, styles.devButton]}
+							onPress={handleDev}
+							accessibilityRole="button"
+						>
+							<Text style={styles.devButtonText}>Continue as Dev User</Text>
+						</Pressable>
+					)}
+				</View>
+
+				<Text style={styles.legal}>
+					By continuing, you agree to use this app for personal book tracking.
 				</Text>
-			</View>
-
-			<View style={styles.buttonStack}>
-				{Platform.OS === 'ios' && (
-					<Pressable
-						style={[styles.button, styles.appleButton]}
-						onPress={handleApple}
-						accessibilityRole="button"
-					>
-						<SymbolView name="apple.logo" size={18} tintColor="#000" />
-						<Text style={styles.appleButtonText}>Continue with Apple</Text>
-					</Pressable>
-				)}
-
-				<Pressable
-					style={[styles.button, styles.googleButton]}
-					onPress={handleGoogle}
-					accessibilityRole="button"
-				>
-					<GoogleGlyph />
-					<Text style={styles.googleButtonText}>Continue with Google</Text>
-				</Pressable>
-
-				{__DEV__ && (
-					<Pressable
-						style={[styles.button, styles.devButton]}
-						onPress={handleDev}
-						accessibilityRole="button"
-					>
-						<Text style={styles.devButtonText}>Continue as Dev User</Text>
-					</Pressable>
-				)}
-			</View>
-
-			<Text style={styles.legal}>
-				By continuing, you agree to use this app for personal book tracking.
-			</Text>
-		</View>
+			</ScrollView>
+			{/* Keeps scrolled text from running under the clock. */}
+			<View pointerEvents="none" style={[styles.statusBarCover, { height: insets.top }]} />
+		</>
 	);
 }
 
@@ -119,10 +130,21 @@ const styles = StyleSheet.create({
 	container: {
 		flex: 1,
 		backgroundColor: tokens.surface.background,
+	},
+	content: {
+		flexGrow: 1,
 		paddingHorizontal: 32,
 	},
+	statusBarCover: {
+		position: 'absolute',
+		top: 0,
+		left: 0,
+		right: 0,
+		backgroundColor: tokens.surface.background,
+	},
 	heroSection: {
-		flex: 1,
+		flexGrow: 1,
+		flexShrink: 0,
 		alignItems: 'center',
 		justifyContent: 'center',
 	},

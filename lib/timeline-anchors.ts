@@ -92,8 +92,9 @@ const PILL_SPACING = 6;
 const CLUSTER_PX = 6;
 const MAX_LABEL_CHARS = 24;
 
-export function estimatePillWidth(label: string): number {
-	return PILL_PAD_X * 2 + PILL_ICON + PILL_GAP + label.length * PILL_CHAR_W;
+/** `scale` is the pills' text scale (`pillScale`); padding and gap don't grow with it. */
+export function estimatePillWidth(label: string, scale = 1): number {
+	return PILL_PAD_X * 2 + PILL_ICON * scale + PILL_GAP + label.length * PILL_CHAR_W * scale;
 }
 
 export function truncateAnchorTitle(title: string): string {
@@ -103,6 +104,7 @@ export function truncateAnchorTitle(title: string): string {
 export function layoutAnchorPills(
 	anchors: TimelineAnchor[],
 	groups: TimelineGroup[],
+	scale = 1,
 ): AnchorLayout {
 	if (groups.length === 0 || anchors.length === 0) return { pills: [], rows: 0 };
 
@@ -126,7 +128,7 @@ export function layoutAnchorPills(
 				extra > 0
 					? `${truncateAnchorTitle(first.title)} +${extra}`
 					: truncateAnchorTitle(first.title);
-			const half = estimatePillWidth(label) / 2;
+			const half = estimatePillWidth(label, scale) / 2;
 			return { c, first, label, lo: c.x - half, hi: c.x + half };
 		})
 		.sort((p, q) => p.lo - q.lo);
