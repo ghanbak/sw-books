@@ -549,8 +549,11 @@ export type AddOwnedDeps = {
 	current: () => ReadonlyMap<string, UserBook>;
 	/** Apply `fn` to the local Map (and to React state, functionally). */
 	update: (fn: (prev: ReadonlyMap<string, UserBook>) => Map<string, UserBook>) => void;
-	/** The `add_owned_books` RPC. */
-	rpc: (bookIds: string[]) => Promise<{
+	/** The `add_owned_books` RPC, sent with `userId`'s own token. */
+	rpc: (
+		bookIds: string[],
+		userId: string,
+	) => Promise<{
 		rows: UserBook[] | null;
 		error: { code?: string; message: string } | null;
 		status?: number;
@@ -592,7 +595,7 @@ export function createOwnedAdder(deps: AddOwnedDeps) {
 
 		let applied = true;
 		try {
-			const { rows, error, status } = await deps.rpc(ids);
+			const { rows, error, status } = await deps.rpc(ids, userId);
 			const stale = !deps.isCurrentUser(userId); // signed out / switched meanwhile
 			if (error) {
 				applied = false;

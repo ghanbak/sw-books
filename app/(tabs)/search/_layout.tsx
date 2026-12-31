@@ -1,6 +1,8 @@
 import { Stack } from 'expo-router';
+import { Platform } from 'react-native';
 
 import { useFontPref } from '@/lib/font-prefs';
+import { scrolledHeaderBlur } from '@/lib/header-blur';
 
 export default function SearchLayout() {
 	const { fontFamily } = useFontPref();
@@ -11,6 +13,8 @@ export default function SearchLayout() {
 				headerShadowVisible: false,
 				headerTitleStyle: { fontFamily },
 				headerLargeTitleStyle: { fontFamily },
+				headerTransparent: Platform.OS === 'ios',
+				headerBlurEffect: scrolledHeaderBlur(Platform),
 			}}
 		>
 			<Stack.Screen name="index" options={{ title: 'Search' }} />

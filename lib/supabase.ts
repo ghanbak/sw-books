@@ -1,14 +1,19 @@
 import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
+import { authFetch } from './auth-fetch';
+import { authStorageKey } from './session-restore';
 import type { Database } from './types';
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!;
 
 export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
+	global: { fetch: authFetch },
 	auth: {
 		storage: AsyncStorage,
+		// Explicit so `readStoredSession` reads the key the client writes.
+		storageKey: authStorageKey(supabaseUrl),
 		autoRefreshToken: true,
 		persistSession: true,
 		detectSessionInUrl: false,

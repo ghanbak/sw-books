@@ -1,7 +1,13 @@
 import * as Haptics from 'expo-haptics';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type AccessibilityActionEvent, Pressable, StyleSheet, View } from 'react-native';
+import {
+	type AccessibilityActionEvent,
+	Pressable,
+	StyleSheet,
+	View,
+	useWindowDimensions,
+} from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
 	runOnJS,
@@ -28,14 +34,19 @@ import {
 	truncateAnchorTitle,
 } from '@/lib/timeline-anchors';
 import {
+	PILL_MAX_FONT_SCALE,
+	type PillMetrics,
+	pillMetrics,
+	pillScale,
+} from '@/lib/timeline-pill-scale';
+import {
 	RAIL_A11Y_ACTIONS,
 	RAIL_A11Y_LABEL,
 	pillOnScreen,
 	railA11yStep,
 } from '@/lib/timeline-rail-a11y';
 
-// Wide enough for the longest (24-char) pill label.
-const PILL_SLOT_W = 180;
+// Pill sizes here are the 1x ones; pillMetrics grows them with the system text size.
 // One stacked row of marker pills, and the gap between the lowest row and the notches.
 const PILL_ROW_H = 22;
 const STEM_GAP = 4;
@@ -49,7 +60,6 @@ const PILL_H = 18;
 const PILL_INSET = (PILL_ROW_H - PILL_H) / 2;
 const PILL_CAPPED_SLOP = cappedVerticalHitSlop(PILL_H, PILL_INSET);
 const PILL_VERTICAL_SLOP = { top: PILL_CAPPED_SLOP.bottom, bottom: PILL_CAPPED_SLOP.top };
-const PILL_HIT_SLOP = { ...PILL_VERTICAL_SLOP, left: 6, right: 6 };
 
 /**
  * The notch rail beneath the Timeline hero. One tick per year-with-books, evenly
@@ -197,7 +207,15 @@ export function TimelineRail({
 	// Film/TV marker pills on the same index-spaced axis as the notches, riding the one
 	// shared translateX. Stacked into rows where they'd overlap (see layoutAnchorPills);
 	// the layout is date-independent, so pills don't reshuffle while scrubbing.
-	const anchorLayout = useMemo(() => layoutAnchorPills(TIMELINE_ANCHORS, groups), [groups]);
+	// Sized by the capped text scale, so a label never outgrows its pill.
+	const { fontScale } = useWindowDimensions();
+	const scale = pillScale(fontScale);
+	const metrics = useMemo(() => pillMetrics(scale, PILL_H, PILL_ROW_H), [scale]);
+	const PILL_SLOT_W = metrics.slotW;
+	const anchorLayout = useMemo(
+		() => layoutAnchorPills(TIMELINE_ANCHORS, groups, scale),
+		[groups, scale],
+	);
 	const expanded = anchorLayout.pills.find((p) => p.key === expandedKey);
 	// The expanded set stacks upward from its pill's row, so it may need more height.
 	const anchorRows = Math.max(
@@ -212,7 +230,7 @@ export function TimelineRail({
 				    the stack costs no layout height; each has a stem down to its date. */}
 				<View
 					pointerEvents="box-none"
-					style={[styles.anchorsArea, { height: anchorRows * PILL_ROW_H + STEM_GAP }]}
+					style={[styles.anchorsArea, { height: anchorRows * metrics.rowH + STEM_GAP }]}
 				>
 					<Animated.View pointerEvents="box-none" style={[styles.anchorRow, rowStyle]}>
 						{/* Stems first, then pills, so a stem never draws over a neighboring pill. */}
@@ -222,7 +240,7 @@ export function TimelineRail({
 								pointerEvents="none"
 								style={[
 									styles.stem,
-									{ left: p.x - 0.5, height: p.row * PILL_ROW_H + STEM_GAP + 1 },
+									{ left: p.x - 0.5, height: p.row * metrics.rowH + STEM_GAP + 1 },
 								]}
 							/>
 						))}
@@ -230,6 +248,7 @@ export function TimelineRail({
 							p === expanded ? null : (
 								<MarkerPill
 									key={p.key}
+									metrics={metrics}
 									x={p.x}
 									row={p.row}
 									kind={p.kind}
@@ -249,6 +268,7 @@ export function TimelineRail({
 						{expanded?.members.map((m, i) => (
 							<MarkerPill
 								key={`expanded-${m.kind}-${m.title}`}
+								metrics={metrics}
 								x={expanded.x}
 								row={expanded.row + i}
 								kind={m.kind}
@@ -300,6 +320,7 @@ export function TimelineRail({
 }
 
 function MarkerPill({
+	metrics,
 	x,
 	row,
 	kind,
@@ -309,6 +330,7 @@ function MarkerPill({
 	onPress,
 	accessibilityLabel,
 }: {
+	metrics: PillMetrics;
 	x: number;
 	row: number;
 	kind: MediaKind;
@@ -323,6 +345,7 @@ function MarkerPill({
 	onPress?: () => void;
 	accessibilityLabel: string;
 }) {
+	const { hitSlop: PILL_HIT_SLOP, slotHit } = metrics;
 	return (
 		<View
 			pointerEvents="box-none"
@@ -332,8 +355,10 @@ function MarkerPill({
 				styles.pillSlot,
 				// Native hit-testing drops touches outside the slot before the pill's hitSlop
 				// applies, so a pressable pill's slot grows by the same slop (net zero layout).
+				{ width: metrics.slotW, height: metrics.rowH },
 				onPress && styles.pillSlotHit,
-				{ left: x - PILL_SLOT_W / 2, bottom: row * PILL_ROW_H + STEM_GAP, zIndex: row },
+				onPress && slotHit,
+				{ left: x - metrics.slotW / 2, bottom: row * metrics.rowH + STEM_GAP, zIndex: row },
 			]}
 		>
 			<Pressable
@@ -344,17 +369,22 @@ function MarkerPill({
 				accessibilityLabel={accessibilityLabel}
 				style={({ pressed }) => [
 					styles.pill,
+					{ height: metrics.pillH, borderRadius: metrics.pillH / 2 },
 					raised && styles.pillRaised,
 					pressed && styles.pillPressed,
 				]}
 			>
 				<SymbolView
 					name={kind === 'film' ? 'film' : 'tv'}
-					size={10}
+					size={metrics.icon}
 					tintColor={tokens.text.secondary}
 					weight="semibold"
 				/>
-				<Text style={styles.pillLabel} numberOfLines={1}>
+				<Text
+					style={styles.pillLabel}
+					numberOfLines={1}
+					maxFontSizeMultiplier={PILL_MAX_FONT_SCALE}
+				>
 					{label}
 				</Text>
 			</Pressable>
@@ -401,7 +431,6 @@ const styles = StyleSheet.create({
 	// no measurement pass is needed to center a pill of unknown width.
 	pillSlot: {
 		position: 'absolute',
-		width: PILL_SLOT_W,
 		height: PILL_ROW_H,
 		alignItems: 'center',
 		justifyContent: 'center',
@@ -416,7 +445,7 @@ const styles = StyleSheet.create({
 		gap: 3,
 		height: PILL_H,
 		paddingHorizontal: 6,
-		borderRadius: 9,
+		maxWidth: '100%',
 		backgroundColor: tokens.rail.anchorPill,
 	},
 	pillRaised: {
@@ -426,6 +455,7 @@ const styles = StyleSheet.create({
 		opacity: 0.6,
 	},
 	pillLabel: {
+		flexShrink: 1,
 		fontSize: 10,
 		fontWeight: '600',
 		color: tokens.text.secondary,

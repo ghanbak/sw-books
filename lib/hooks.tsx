@@ -9,10 +9,12 @@ import {
 	useState,
 } from 'react';
 import { Alert } from 'react-native';
+import { addOwnedRpc } from './add-owned-books';
 import { useAuth } from './auth';
 import { errorCopy } from './error-copy';
 import { fetchAllCatalogBooks } from './fetch-all-pages';
 import { type Result, err } from './result';
+import { requestSession } from './session-restore';
 import {
 	type ShelfField,
 	classifyShelfWriteError,
@@ -31,6 +33,18 @@ import { type Enrichment, parseEnrichment } from './wookieepedia/enrichment';
 
 export type Book = Database['public']['Tables']['books']['Row'];
 export type UserBook = Database['public']['Tables']['user_books']['Row'];
+
+/** Runs `onConfirmed` when the server confirms a session that launch restored from storage. */
+function useSessionConfirmed(onConfirmed: () => void) {
+	const { restored, user } = useAuth();
+	const userId = user?.id ?? null;
+	const restoredFor = useRef<string | null>(null);
+	useEffect(() => {
+		const confirmed = !restored && userId !== null && restoredFor.current === userId;
+		restoredFor.current = restored ? userId : null;
+		if (confirmed) onConfirmed();
+	}, [restored, userId, onConfirmed]);
+}
 
 type BooksContextValue = {
 	books: Book[];
@@ -59,6 +73,13 @@ export function BooksProvider({ children }: { children: ReactNode }) {
 		setLoading(true);
 		setError(null);
 
+		// Anyone can read the catalog, so only a token that is still pending stops the read.
+		if ((await requestSession(() => supabase.auth.getSession())) === 'timeout') {
+			setError(errorCopy('connectivity'));
+			setLoading(false);
+			return;
+		}
+
 		// Paged: an unranged read stops silently at PostgREST max_rows (#364).
 		const { data, error: err } = await fetchAllCatalogBooks(supabase);
 
@@ -75,6 +96,7 @@ export function BooksProvider({ children }: { children: ReactNode }) {
 	useEffect(() => {
 		fetchBooks();
 	}, [fetchBooks]);
+	useSessionConfirmed(fetchBooks);
 
 	return (
 		<BooksContext.Provider value={{ books, loading, error, refetch: fetchBooks }}>
@@ -141,15 +163,24 @@ export function UserBooksProvider({ children }: { children: ReactNode }) {
 		const startSeq = writes.seq();
 		setLoading(true);
 		setError(null);
-		const { data, error: fetchError, status } = await supabase.from('user_books').select('*');
-		const current = isFetchCurrent({
-			requestId,
-			latestRequestId: latestFetchRef.current,
-			requestUserId,
-			currentUserId: userIdRef.current,
-		});
+		const isCurrent = () =>
+			isFetchCurrent({
+				requestId,
+				latestRequestId: latestFetchRef.current,
+				requestUserId,
+				currentUserId: userIdRef.current,
+			});
+		// Never read the shelf without the user's token: anon gets an empty one, not an error.
+		const ready = await requestSession(() => supabase.auth.getSession());
 		// A newer fetch or the user change owns `userBooks` and `loading` now.
-		if (!current) return;
+		if (!isCurrent()) return;
+		if (ready !== 'ready') {
+			setError(errorCopy('connectivity'));
+			setLoading(false);
+			return;
+		}
+		const { data, error: fetchError, status } = await supabase.from('user_books').select('*');
+		if (!isCurrent()) return;
 		if (fetchError) {
 			console.warn('[user_books] fetch failed:', fetchError.message);
 			setError(errorCopy(classifyShelfWriteError(fetchError, status)));
@@ -175,6 +206,7 @@ export function UserBooksProvider({ children }: { children: ReactNode }) {
 			setLoading(false);
 		}
 	}, [userId, fetchUserBooks]);
+	useSessionConfirmed(fetchUserBooks);
 
 	// One toggler per provider: holds the per-book in-flight guard (see createShelfToggler).
 	// `get`/`set` go through the ref so a write is visible to the next tap before React
@@ -231,11 +263,7 @@ export function UserBooksProvider({ children }: { children: ReactNode }) {
 					userBooksRef.current = fn(userBooksRef.current);
 					setUserBooks((prev) => fn(prev));
 				},
-				rpc: async (ids) => {
-					const { data, error, status } = await supabase.rpc('add_owned_books', { book_ids: ids });
-					if (error) console.warn('[user_books] addOwned failed, reverting:', error.message);
-					return { rows: data, error, status };
-				},
+				rpc: addOwnedRpc,
 				writes,
 				isCurrentUser: (id) => userIdRef.current === id,
 			}),

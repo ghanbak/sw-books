@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
 	setItem: vi.fn(),
 	removeItem: vi.fn(),
 	getUser: vi.fn(),
+	getSession: vi.fn(),
 	updateUser: vi.fn(),
 }));
 
@@ -30,7 +31,13 @@ vi.mock('expo-crypto', () => ({
 	digestStringAsync: async () => 'hashed-nonce',
 }));
 vi.mock('./supabase', () => ({
-	supabase: { auth: { getUser: mocks.getUser, updateUser: mocks.updateUser } },
+	supabase: {
+		auth: {
+			getUser: mocks.getUser,
+			getSession: mocks.getSession,
+			updateUser: mocks.updateUser,
+		},
+	},
 }));
 
 import { resolveInitialSession } from './auth';
@@ -58,11 +65,13 @@ beforeEach(() => {
 	mocks.getUser.mockResolvedValue({
 		data: {
 			user: {
+				id: 'u1',
 				user_metadata: {},
 				identities: [{ provider: 'apple', id: 'apple-luke', identity_data: { sub: 'apple-luke' } }],
 			},
 		},
 	});
+	mocks.getSession.mockResolvedValue({ data: { session } });
 	mocks.updateUser.mockResolvedValue({ error: null });
 });
 

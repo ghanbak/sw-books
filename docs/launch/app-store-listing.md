@@ -1,8 +1,10 @@
 # App Store listing: Ossus Archives 1.4.1
 
-Copy for App Store Connect (#412, release #111). Paste each block as is. Counts are `wc -m` on the exact block text with no trailing newline.
+Copy for App Store Connect (#412, refreshed in #546, release #111). iPhone only (`ios.supportsTablet` is `false` in `app.json`). Paste each block as is. Counts are `wc -m` on the exact block text with no trailing newline.
 
-Features listed here are the ones in the code on `main`. Not shipped, so not mentioned: themes, ratings, Aurebesh (the Account sheet shows a disabled "coming soon" toggle, `app/profile.tsx:91-96`).
+Only features in the code on `feature/111-ios-launch` are listed. Not shipped, so not mentioned: Android, Scanner V2 (#74), themes, ratings, Archives filters (#61; today's Canon / Legends pills are shipped), an offline catalog, Aurebesh (the Account sheet shows a disabled "coming soon" toggle).
+
+Sources name files, not line numbers, because lines move. `OWNER:` marks something only the owner can fill in or decide.
 
 ## Name — 14 / 30
 
@@ -10,7 +12,7 @@ Features listed here are the ones in the code on `main`. Not shipped, so not men
 Ossus Archives
 ```
 
-The on-device display name is `OssusArchives` (`app.json:3`). The two can differ.
+The on-device display name is `OssusArchives` (`app.json`). The two can differ.
 
 ## Subtitle — 28 / 30
 
@@ -24,7 +26,7 @@ Canon & Legends book tracker
 Photograph a shelf of spines and add every book at once. Track what you own, have read and want to read across Canon and Legends, in timeline order.
 ```
 
-## Description — 1387 / 4000
+## Description — 1399 / 4000
 
 ```text
 Ossus Archives is a tracker for Star Wars novels. Browse the books across Canon and Legends, keep track of what you own and have read, and add books by scanning them.
@@ -33,7 +35,7 @@ ARCHIVES
 Browse adult, young adult and middle grade novels. Filter by Canon or Legends. Sort by in-universe chronology or publish date.
 
 TIMELINE
-Page through the books in in-universe order, from BBY to ABY. Each cover is a holographic card that tilts as you move your phone.
+Page through the books in in-universe order, from BBY to ABY. Each cover is a 3D hologram that tilts as you move your phone.
 
 LIBRARY
 Mark books Owned, Read or Wishlist, and star your favorites. Filter your library by Favorites, Wishlist, Read or Not read.
@@ -42,13 +44,13 @@ SCAN
 Point the camera at a barcode to find a book by its ISBN. Or photograph a row of spines, confirm the matches, and add the whole shelf at once. Recognition runs on your device. Shelf adds made offline sync when you reconnect.
 
 BOOK DETAILS
-Synopsis, series and reading order, publisher, publish date, ISBNs, and the book's place on the timeline. Characters and timeline notes from Wookieepedia. A link to find the book on Amazon.
+Synopsis, series and number in the series, publisher, publish date, ISBNs, and the book's place on the timeline. Characters and timeline notes from Wookieepedia. A link to find the book on Amazon.
 
 SEARCH
 Search by title, author or series.
 
 SYNC
-Sign in with Apple or Google. Your shelves sync to your account. Delete your account at any time from the app.
+Sign in with Apple or Google. Your shelves sync to your account. Delete your account at any time from the Account sheet.
 
 Ossus Archives is an independent fan project. It is not affiliated with, endorsed by or sponsored by Lucasfilm Ltd. or The Walt Disney Company. As an Amazon Associate, Ossus Archives earns from qualifying purchases.
 ```
@@ -57,22 +59,22 @@ Where each claim comes from:
 
 | Claim | Source |
 | --- | --- |
-| Canon / Legends filter | `app/(tabs)/archives/index.tsx:19-23` |
-| Adult, YA, middle grade | `supabase/migrations/20260410000000_create_books_and_user_books.sql:19` |
-| Sort by chronology or publish date | `hooks/useCatalogSort.ts:7-10` |
-| Timeline in BBY/ABY order | `lib/timeline.ts:16-20`, `app/(tabs)/timeline/index.tsx:43-45` |
-| Covers tilt with the phone | `components/holo-stage-canvas.tsx:45`, `app.json:22` |
-| Owned, Read, Wishlist, favorites | `components/book-detail-toolbar.tsx:8`, `app/book/[id].tsx:269-278` |
-| Library filters | `app/(tabs)/library/index.tsx:20-24` |
-| Barcode and shelf scan | `components/scan-mode-switcher.tsx:8-9`, `components/barcode-scan-panel.tsx:72-76` |
-| On-device recognition | `lib/ocr.ts:30-35`, `lib/spine-match.ts:5-6` |
-| Offline shelf adds | `lib/shelf-queue.ts:7-10` |
-| Detail fields | `app/book/[id].tsx:157-254` |
-| Wookieepedia characters and timeline | `components/enrichment/enrichment-section.tsx:14` |
-| Amazon link | `lib/amazon.ts:21-31`, `app/book/[id].tsx:160-165` |
-| Search by title, author, series | `app/(tabs)/search/index.tsx:94` |
-| Apple and Google sign-in | `app/(auth)/login.tsx:53-72` |
-| In-app account deletion | `app/profile.tsx:125-141` |
+| Canon / Legends filter | `app/(tabs)/archives/index.tsx` |
+| Adult, YA, middle grade | `supabase/migrations/20260410000000_create_books_and_user_books.sql` |
+| Sort by chronology or publish date | `hooks/useCatalogSort.ts` |
+| Timeline in BBY/ABY order | `lib/timeline.ts`, `app/(tabs)/timeline/index.tsx` |
+| Covers tilt with the phone | `components/holo-stage-canvas.tsx`, `app.json` |
+| Owned, Read, Wishlist, favorites | `components/book-detail-toolbar.tsx`, `app/book/[id].tsx` |
+| Library filters | `app/(tabs)/library/index.tsx` |
+| Barcode and shelf scan | `components/scan-mode-switcher.tsx`, `components/barcode-scan-panel.tsx` |
+| On-device recognition | `lib/ocr.ts`, `lib/spine-match.ts` |
+| Offline shelf adds | `lib/shelf-queue.ts` |
+| Detail fields | `app/book/[id].tsx` |
+| Wookieepedia characters and timeline | `components/enrichment/enrichment-section.tsx` |
+| Amazon link | `lib/amazon.ts`, `app/book/[id].tsx` |
+| Search by title, author, series | `app/(tabs)/search/index.tsx` |
+| Apple and Google sign-in | `app/(auth)/login.tsx` |
+| In-app account deletion | `app/profile.tsx` |
 
 ## Keywords — 97 / 100
 
@@ -98,72 +100,115 @@ The app shows catalog book covers and publisher synopses. It has no user-generat
 | Prolonged graphic or sadistic violence | None | |
 | Profanity or crude humor | None | |
 | Mature or suggestive themes | None | |
-| Horror or fear themes | None | |
+| Horror or fear themes | OWNER: decide (suggest Infrequent/Mild) | The catalog has horror novels: *Death Troopers* ("horrific secret") and *Red Harvest* ("reanimates the dead") in `data/books.csv`. |
 | Sexual content or nudity | None | |
 | Alcohol, tobacco or drug use | None | |
 | Medical or treatment information | None | |
 | Simulated gambling | None | |
 | Contests | None | |
-| Unrestricted web access | No | Links open fixed pages (Amazon search, Wookieepedia, privacy policy) via `openInAppBrowser` (`lib/external-link.ts:9`). There is no address bar. |
-| User-generated content | No | Shelves are private to the user (RLS, `supabase/migrations/20260410000000_create_books_and_user_books.sql:77-92`). |
+| Unrestricted web access | No | Links open fixed pages (Amazon search, Wookieepedia, privacy policy) via `openInAppBrowser` (`lib/external-link.ts`). There is no address bar. |
+| User-generated content | No | Shelves are private to the user (RLS, `supabase/migrations/20260410000000_create_books_and_user_books.sql`). |
 | Messaging or chat | No | |
-| Advertising | No | Amazon affiliate links are not ads; disclosed in-app (`app/profile.tsx:106-113`). |
+| Advertising | No | Amazon affiliate links are not ads; disclosed in-app (`app/profile.tsx`). |
 | Parental controls / age assurance | No | |
-| Made for Kids | No | Policy: not directed to children under 13 (`admin/app/privacy/page.tsx:107-112`). |
+| Made for Kids | No | Policy: not directed to children under 13 (`admin/app/privacy/page.tsx`). |
 
-Expected result: 9+ (App Store Connect computes it).
+App Store Connect works out the rating from these answers. OWNER: if its questions differ from this table, answer what it shows.
 
 ## App Privacy label
 
-Tracking: **No**. The app has no ad or analytics SDKs (`package.json:38-84`) and does not use the advertising identifier. The Amazon link carries only the ISBN and our Associates tag (`lib/amazon.ts:12`, `lib/amazon.ts:26-31`).
+Tracking: **No**. The app has no ad SDK, no analytics SDK of our own (`package.json`) and does not use the advertising identifier. The Amazon link carries the ISBN, the Books category and our Associates tag (`lib/amazon.ts`).
 
-Data collected (all **linked to the user**, purpose **App Functionality**, **not used for tracking**):
+Data our code collects (all **linked to the user**, purpose **App Functionality**, **not used for tracking**):
 
 | Data type | Collected from | Source |
 | --- | --- | --- |
-| Contact Info → Email Address | Apple or Google sign-in, stored by Supabase Auth | `lib/auth.tsx:91-94`, `lib/auth.tsx:111-115`, `lib/auth.tsx:130-134`; shown in `app/profile.tsx:42`, `app/profile.tsx:90` |
-| Contact Info → Name | Apple full name, saved as `user_metadata.full_name` | `lib/auth.tsx:111-115`, `lib/auth.tsx:121-128`, `lib/auth.tsx:156-158` |
-| Identifiers → User ID | Supabase user id; every shelf row keys on it | `supabase/migrations/20260410000000_create_books_and_user_books.sql:33` |
-| User Content → Other User Content | Shelf flags: owned, read, want to read, favorite | `supabase/migrations/20260410000000_create_books_and_user_books.sql:31-41`, `supabase/migrations/20260623000000_add_favorite_to_user_books.sql:10-11`; written in `lib/hooks.tsx:144`, `lib/hooks.tsx:192-199`, `lib/hooks.tsx:234`, `lib/shelf-queue.ts:345` |
+| Contact Info → Email Address | Apple or Google sign-in, stored by Supabase Auth | `signInWithApple`, `signInWithGoogle` in `lib/auth.tsx` |
+| Contact Info → Name | Apple full name, saved as `user_metadata.full_name` | `signInWithApple`, `flushPendingAppleName` in `lib/auth.tsx` |
+| Identifiers → User ID | Supabase user id; every shelf row keys on it | `user_books.user_id` in `supabase/migrations` |
+| User Content → Other User Content | Shelf flags: owned, read, want to read, favorite | `lib/hooks.tsx`, `lib/shelf-queue.ts` |
 
-Not collected:
+Not collected by our code:
 
-- **Photos or camera images.** OCR runs on the device (`lib/ocr.ts:35`); spine matching is local against the downloaded catalog (`lib/spine-match.ts:5-6`). Barcode scans send only the ISBN as a catalog query (`components/barcode-scan-panel.tsx:72-76`).
-- **Location, contacts, browsing history, purchases, health, financial info, diagnostics, usage data.** No code collects them. Web Analytics runs on the website only (`admin/app/layout.tsx:1`, `admin/app/layout.tsx:16`; policy `admin/app/privacy/page.tsx:48-57`).
+- **Photos or camera images.** Text recognition runs on the device (`lib/ocr.ts`). Shelf photos are temporary files that the app deletes (`hooks/useShelfScan.ts`). A barcode scan sends only the ISBN, as a catalog query (`components/barcode-scan-panel.tsx`).
+- **Motion.** Tilt and the shelf scanner's steady-hold check are used on the device only (`components/holo-stage-canvas.tsx`, `hooks/useShelfScan.ts`).
+- **Location, contacts, browsing history, purchases, health, financial info, diagnostics, usage data.** Web Analytics runs on the website only (`admin/app/layout.tsx`).
 
-Decide before submitting:
+OWNER: decide before submitting:
 
-- **Identifiers → Device ID (not linked).** `expo-updates` sends a random per-install UUID to Expo's update server on each update check (`node_modules/expo-updates/ios/EXUpdates/AppLoader/FileDownloader.swift:448`; updates URL `app.json:13-15`). It is not tied to the account. The cautious answer is to declare it as Device ID, not linked, App Functionality. Neither choice is backed by an Expo statement in this repo.
-- **Name from Google.** The code passes only the Google ID token (`lib/auth.tsx:91-94`). Supabase Auth may copy its name and picture claims into `user_metadata`; check one Google user in the Supabase dashboard. Either way, Name is already declared above.
+- **Google Sign-In SDK.** Its own privacy manifest (`PrivacyInfo.xcprivacy` in the GoogleSignIn pod) also lists Phone Number, Coarse Location, Device ID, Other Usage Data and Other Data, all linked and not for tracking. Some have the purpose Analytics. Apple counts data collected by SDKs, so "not collected" above is about our code only. The manifest covers everything the SDK might collect. Check Google's App Privacy guidance for Google Sign-In, then decide which of these to declare.
+- **Identifiers → Device ID (not linked).** `expo-updates` sends Expo a random per-install ID on update checks (`EAS-Client-ID` header). It is not tied to the account, as the policy says. The cautious answer is to declare it for App Functionality.
+- **Name from Google.** The app passes on only the Google ID token. Supabase Auth may copy its name and picture into `user_metadata`; check one Google user in the dashboard. Name is declared either way.
 
 ### Where the privacy policy and the code disagree
 
-1. **Name is collected but not in the policy.** The app requests and stores the Apple full name (`lib/auth.tsx:113`, `lib/auth.tsx:156-158`). The policy lists only a user identifier and email (`admin/app/privacy/page.tsx:26-30`). The Support page leaves it out too (`admin/app/support/page.tsx:38-39`). Fix: add the name to the policy, or stop requesting `FULL_NAME`.
-2. **Favorites are not in the policy.** The policy lists owned, read, want to read (`admin/app/privacy/page.tsx:32-34`); the app also stores `favorite` (`supabase/migrations/20260623000000_add_favorite_to_user_books.sql:10-11`).
-3. **Expo update client ID is not in the policy.** Expo is not listed as a service provider (`admin/app/privacy/page.tsx:66-80`), but the app sends it a per-install ID (`FileDownloader.swift:448`).
-4. **Delete path wording.** The policy and Support page say "Account → Delete account" (`admin/app/privacy/page.tsx:97`, `admin/app/support/page.tsx:30`). In the app, Delete account is in its own section below the "Account" section (`app/profile.tsx:89`, `app/profile.tsx:125-137`). The sheet opens from the person icon labeled "Account and settings" (`components/tab-header-actions.tsx:64-68`). Close enough to follow; not a strict mismatch.
+Checked against the policy dated November 24, 2026 (#434). Fixed there: Apple name, favorites, the Expo update ID, the delete path.
 
-Consistent with the code: on-device recognition and ISBN-only lookup (`admin/app/privacy/page.tsx:37-40`), deletion removes the account and shelves and revokes Apple's token (`admin/app/privacy/page.tsx:100-103`; `supabase/functions/delete-account/index.ts:160-161`, `supabase/functions/delete-account/index.ts:167-169`), no location or ad identifiers (`admin/app/privacy/page.tsx:43-44`).
+1. **Cover images are not in the policy.** The app loads covers straight from other hosts. `data/books.csv` uses `images2.penguinrandomhouse.com`, `covers.openlibrary.org` and `books.google.com`. The login screen loads the Google logo from `www.gstatic.com`. These hosts see the device's IP address.
+2. **Coarse location.** The policy says the app does not collect location. The Google SDK's manifest lists Coarse Location (see above).
+3. **Google's name and photo.** The policy mentions a name only for Apple. See "Name from Google" above.
+4. **Wording only.** The policy says deletion revokes the Apple token; the app also revokes its Google access (`signOutAfterAccountDeletion` in `lib/account.ts`). Apple's revoke is best effort and needs the server keys in #95.
 
-## App Review notes — 1222 / 4000
+Permission prompts that don't match the app (all need a native change, so not in this release branch):
+
+- `cameraPermission` in `app.json` says "scan book barcodes", but the camera also photographs shelves.
+- `NSMotionUsageDescription` in `app.json` mentions only cover tilt, but the shelf scanner also uses motion (`hooks/useShelfScan.ts`).
+- The `expo-camera` plugin adds a default microphone message to `Info.plist`. The app never records audio. Setting `microphonePermission: false` removes it.
+
+Matches the code: on-device recognition and ISBN-only lookup, deletion of account and shelves (`supabase/functions/delete-account/index.ts`), the delete path, affiliate links, no advertising identifiers.
+
+## App Review notes — 1384 / 4000
 
 ```text
-Sign-in: use Sign in with Apple with your own Apple ID, or Continue with Google with any Google account. No demo account is needed. All features need sign-in, because shelves are stored per account.
+Sign-in: tap Continue with Apple and use your own Apple ID, or tap Continue with Google. There is no password sign-in. All features need sign-in, because shelves are stored per account.
 
-Account deletion: tap the person icon at the top right of any tab to open the Account sheet, then tap Delete account at the bottom and confirm. Apple users are asked to re-authorize with Apple so we can revoke the Sign in with Apple token. Deletion removes the account and all shelves.
+Account deletion: tap the person icon at the top right of any tab to open the Account sheet. Tap Delete account at the bottom, then Delete. Apple users then confirm with Apple so we can revoke the Sign in with Apple token. Deletion permanently removes the account and all shelves.
 
-Camera: used only for scanning. Barcode mode looks up a book by its ISBN. Shelf mode photographs a row of book spines; text recognition runs on the device and the photo is not uploaded. To try it, tap the barcode icon at the top right of any tab.
+Camera: used only for scanning. Tap the barcode icon at the top right of any tab and grant camera access. Barcode mode looks up a book by its ISBN. Shelf mode photographs a row of book spines; text recognition runs on the device and photos are not uploaded. The app does not record audio.
 
-Motion: device tilt animates the holographic covers on the Timeline tab and book pages.
+Motion: tilting the phone moves the 3D covers on the Timeline tab and book pages. Shelf mode uses motion to take a photo when the phone is held steady.
 
-Amazon links: the Find on Amazon button on a book page opens an Amazon search for that ISBN with our Amazon Associates tag. These are affiliate links; the disclosure is in the Account sheet under About. No in-app purchases.
+Amazon links: Find on Amazon on a book page opens an Amazon search for that book's ISBN in an in-app browser, with our Amazon Associates tag. These are affiliate links. The disclosure is in the Account sheet, under About > Affiliate disclosure. There are no in-app purchases.
 
-Content: characters and timeline notes on book pages come from Wookieepedia (CC BY-SA, credited on each page). This is an independent fan app, not affiliated with Lucasfilm.
+Content: characters and timeline notes on book pages come from Wookieepedia, credited with a link and license on the page. This is an independent fan app, not affiliated with Lucasfilm or Disney.
 ```
 
-Sources: sign-in gate `app/_layout.tsx:163-164`; Google `lib/auth.tsx:82-96`; deletion `components/tab-header-actions.tsx:64-68`, `app/profile.tsx:125-141`, `lib/delete-account-flow.ts:6`; scan button `components/tab-header-actions.tsx:59-63`; camera string `app.json:52`; motion `app.json:22`; affiliate disclosure `app/profile.tsx:106-113`; Wookieepedia credit `components/enrichment/wookieepedia-card.tsx:12`.
+Sources: `AuthGate` in `app/_layout.tsx`; `app/(auth)/login.tsx`; `components/tab-header-actions.tsx`; `app/profile.tsx`; `lib/account.ts`; `app/scan.tsx`; `hooks/useShelfScan.ts`; `lib/external-link.ts`; `components/enrichment/wookieepedia-card.tsx`.
 
-Before pasting: Google sign-in only works for any reviewer account once the OAuth consent screen is in production (#49).
+Before pasting:
+
+- Google sign-in works for any reviewer only once the OAuth consent screen is in production (#49).
+- Account deletion must work in production, including the Apple keys (#95).
+- OWNER: Review contact name, phone and email: `[OWNER: fill in App Store Connect only]`.
+- OWNER: demo account: `[OWNER: decide; enter any login in App Store Connect only, never here]`. The app has no password sign-in, so the notes point reviewers to their own Apple ID.
+
+## What's New in 1.4.1 — 1059 / 4000
+
+Covers changes since 1.3.0, from #111.
+
+```text
+Your covers are holograms now. Books on the Timeline and book pages appear in 3D and tilt as you move your phone.
+
+NEW
+- Tap a book to zoom its cover into the book page. Long-press for a preview.
+- Bigger covers in Archives and Library, with the series, Canon or Legends and timeline era on each row.
+- A sort menu that shows your current choice.
+- Shelf scans made offline are saved and added to Owned when you reconnect.
+- Delete your account from the Account sheet.
+
+BETTER
+- Clearer loading, error and empty states, with plain error messages.
+- Search finds names typed without accents, apostrophes or initials' periods.
+- Smoother scrolling and faster shelf-scan matching.
+- Better VoiceOver, higher contrast, larger tap areas, and fixes for Larger Text and Reduce Motion.
+
+FIXED
+- View Shelf after a scan opens your Library.
+- Shelf changes save more reliably, including after a failed save or a change on another device.
+- Publish dates no longer show a day early in US time zones.
+- Sign out works offline.
+- The Amazon link uses the book's main ISBN.
+```
 
 ## URLs
 
@@ -173,4 +218,4 @@ Before pasting: Google sign-in only works for any reviewer account once the OAut
 | Privacy Policy URL | `https://ossusarchives.com/privacy` | `admin/app/privacy/page.tsx` |
 | Marketing URL (optional) | `https://ossusarchives.com/` | `admin/app/page.tsx` |
 
-Base URL: `https://ossusarchives.com`, the fallback in `admin/app/sitemap.ts:4` and `admin/app/robots.ts:3` (overridable by `NEXT_PUBLIC_SITE_URL`). The app hard-codes the same privacy URL (`lib/external-link.ts:17`). Both pages exist and are statically rendered (`admin/app/support/page.tsx:5`, `admin/app/privacy/page.tsx:6`). Not checked: whether the deployed site serves them; open both before submitting. Contact address on both pages: `admin/app/_components/info-page.tsx:6`.
+Base URL: `https://ossusarchives.com`, the fallback in `admin/app/sitemap.ts` and `admin/app/robots.ts` (overridable by `NEXT_PUBLIC_SITE_URL`). The app hard-codes the same privacy URL (`lib/external-link.ts`). Both pages exist and are statically rendered (`admin/app/support/page.tsx`, `admin/app/privacy/page.tsx`). On 2026-12-03 both live URLs returned 200 and the live policy showed the November 24, 2026 date. The Marketing URL page still shows "Join the TestFlight"; OWNER: leave the field blank or update that page at launch. Contact address on both pages: `admin/app/_components/info-page.tsx`.

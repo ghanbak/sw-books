@@ -9,6 +9,7 @@ import { Text } from '@/components/ui/text';
 import { tokens } from '@/constants/tokens';
 import { announce } from '@/hooks/useAccessibility';
 import { type BarcodeLookupResult, selectBarcodeLookupResult } from '@/lib/barcode-lookup';
+import { detailRowLabel } from '@/lib/book-a11y';
 import { addFailureCopy } from '@/lib/error-copy';
 import { type Book, useUserBooks } from '@/lib/hooks';
 import { normalizeIsbn } from '@/lib/isbn';
@@ -190,7 +191,12 @@ export function BarcodeScanPanel() {
 							<Text style={styles.messageText}>
 								If an item does not appear in our records, it does not exist!
 							</Text>
-							<Text style={styles.messageIsbn}>ISBN: {result.isbn}</Text>
+							<Text
+								style={styles.messageIsbn}
+								accessibilityLabel={detailRowLabel('ISBN', result.isbn, { isbn: true })}
+							>
+								ISBN: {result.isbn}
+							</Text>
 						</View>
 					)}
 

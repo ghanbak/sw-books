@@ -207,7 +207,7 @@ describe('flush', () => {
 		await queue.enqueue('A', ['b1']);
 		await queue.enqueue('A', ['b2']);
 		expect(await queue.flush('A')).toEqual({ sent: 2, dropped: [], retryInMs: null });
-		expect(addOwnedBooks).toHaveBeenCalledWith(['b1', 'b2']);
+		expect(addOwnedBooks).toHaveBeenCalledWith(['b1', 'b2'], 'A');
 		expect(storage.map.has(key('A'))).toBe(false);
 		expect(await queue.flush('A')).toEqual({ sent: 0, dropped: [], retryInMs: null });
 		expect(addOwnedBooks).toHaveBeenCalledTimes(1);
@@ -464,7 +464,7 @@ describe('corrupt storage', () => {
 		const good = { type: 'add_owned', userId: 'A', bookId: 'b1', attempts: 0, createdAt: 1 };
 		storage.map.set(key('A'), JSON.stringify([null, 3, { bookId: 'x' }, good, good]));
 		await queue.flush('A');
-		expect(addOwnedBooks).toHaveBeenCalledWith(['b1']);
+		expect(addOwnedBooks).toHaveBeenCalledWith(['b1'], 'A');
 	});
 
 	it('enqueue recovers over corrupt data', async () => {
